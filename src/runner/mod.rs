@@ -1,11 +1,12 @@
-use crate::connections::{ConnectionsMap, ConnectionsError, text_to_tokens};
+use crate::connections::{ConnectionsError, ConnectionsMap, text_to_tokens};
 use crate::tokens::ModelMetadata;
+use rand::Rng;
+use serde::Deserialize;
+use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Write};
-use std::collections::HashMap;
 use toml::{self, Value};
-use serde::Deserialize;
-use rand::Rng;
+use indicatif::ProgressBar;
 
 pub fn conversation_ui() {
     println!("== CLM Runner ==\n");
@@ -26,6 +27,8 @@ pub fn conversation_ui() {
             .read_line(&mut connections_path)
             .expect("Failed to read line");
 
+        let pb = ProgressBar::new_spinner();
+
         tokens_path = tokens_path.trim().to_string();
         connections_path = connections_path.trim().to_string();
 
@@ -41,7 +44,8 @@ pub fn conversation_ui() {
 
             let value = root.remove("ids").unwrap();
             let raw = Value::try_into::<HashMap<String, String>>(value).unwrap();
-            id_token = raw.into_iter()
+            id_token = raw
+                .into_iter()
                 .map(|(idx, tkn)| (idx.parse::<u64>().unwrap(), tkn))
                 .collect();
 
@@ -61,6 +65,8 @@ pub fn conversation_ui() {
             continue;
         }
 
+        pb.finish();
+
         println!("\n== Conversation | /q to exit ==\n");
 
         loop {
@@ -77,16 +83,15 @@ pub fn conversation_ui() {
             if input == "/q".to_string() {
                 break;
             } else if input.is_empty() {
-                input = "\n".to_string(); 
+                input = "\n".to_string();
             } else {
+                let tokenized = text_to_tokens(&input, &token_id, metadata).unwrap();
                 print!("[OUT] : ");
                 io::stdout().flush().unwrap();
                 for _ in 0..100 {
-                    let tokenized = text_to_tokens(&input, &token_id, metadata).unwrap();
-                    let token = next_token(tokenized, &connections);
+                    let token = next_token(&tokenized, &connections);
                     print!("{}", id_token.get(&token).unwrap());
                     io::stdout().flush().unwrap();
-                    input.push_str(id_token.get(&token).unwrap());
                 }
                 println!("");
             }
@@ -95,17 +100,39 @@ pub fn conversation_ui() {
     }
 }
 
-fn next_token(input: Vec<u64>, connections: &ConnectionsMap) -> u64 {
+fn next_token(input: &Vec<u64>, connections: &ConnectionsMap) -> u64 {
     let mut rng = rand::thread_rng();
 
+    let mut ctx_weights: HashMap<u64, f32> = HashMap::new();
+
+    for tok in input {
+        if let Some(map) = connections.get(tok) {
+            for (conn_tok, conn_weight) in map {
+                if let Some(ctx_conn) = ctx_weights.get_mut(conn_tok) {
+                    *ctx_conn += conn_weight;
+                } else {
+                    ctx_weights.insert(*conn_tok, *conn_weight);
+                }
+            }
+        }
+    }
+
     if let Some(map) = connections.get(input.last().unwrap()) {
-        let weights_sum: f32 = map.values().sum();
-        let mut target_weight = rng.gen_range(weights_sum / 1.1..=weights_sum);
+        ctx_weights.retain(|ctx_t, _| map.contains_key(ctx_t));
+
+        let map: HashMap<u64, f32> = map
+            .into_iter()
+            .map(|(map_t, map_w)| (*map_t, *map_w + ctx_weights.get(map_t).unwrap()))
+            .collect();
+
+        let total_sum: f32 = map.values().sum();
+
+        let mut target_weight = rng.gen_range(total_sum / 1.1..=total_sum);
 
         for (tkn, weight) in map {
             target_weight -= weight;
             if target_weight <= 0.0 {
-                return *tkn;
+                return tkn;
             }
         }
         unreachable!();
