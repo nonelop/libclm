@@ -1,12 +1,12 @@
 use crate::connections::{ConnectionsError, ConnectionsMap, text_to_tokens};
 use crate::tokens::ModelMetadata;
+use indicatif::ProgressBar;
 use rand::Rng;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Write};
 use toml::{self, Value};
-use indicatif::ProgressBar;
 
 pub fn conversation_ui() {
     println!("== CLM Runner ==\n");
@@ -64,7 +64,6 @@ pub fn conversation_ui() {
             println!("Failed to read {connections_path}. Is file exists?");
             continue;
         }
-
         pb.finish();
 
         println!("\n== Conversation | /q to exit ==\n");
@@ -88,10 +87,13 @@ pub fn conversation_ui() {
                 let tokenized = text_to_tokens(&input, &token_id, metadata).unwrap();
                 print!("[OUT] : ");
                 io::stdout().flush().unwrap();
+                let mut generation_buf: String = String::from(input);
+
                 for _ in 0..100 {
                     let token = next_token(&tokenized, &connections);
                     print!("{}", id_token.get(&token).unwrap());
                     io::stdout().flush().unwrap();
+                    generation_buf.push_str(id_token.get(&token).unwrap());
                 }
                 println!("");
             }

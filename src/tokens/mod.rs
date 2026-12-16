@@ -7,81 +7,67 @@ use std::io::{self, Write};
 use std::thread;
 use toml;
 
+pub enum Token {
+    Word(String),
+    Space,
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy)]
 pub struct ModelMetadata {
     pub max_token_size: u64,
 }
 
-pub fn from_text(text: &str) -> Vec<String> {
-    let mut result: Vec<String> = Vec::new();
+pub fn from_text(text: &str) -> Vec<Token> {
+    let mut result: Vec<Token> = Vec::new();
 
     thread::scope(|s| {
         let m = MultiProgress::new();
 
         let mclone = m.clone();
-        let chars = s.spawn(|| extract_chars(text, mclone));
+        let words = s.spawn(|| extract_words(text, mclone));
 
-        let mclone = m.clone();
-        let pairs = s.spawn(|| extract_pairs(text, mclone));
-
-        result.extend(chars.join().unwrap());
-        result.extend(pairs.join().unwrap());
+        result.extend(words.join().unwrap());
     });
     result
 }
 
-/// Return Vec of unique chars which text contains
-fn extract_chars(text: &str, mbar: MultiProgress) -> Vec<String> {
-    let mut chars: HashSet<String> = HashSet::with_capacity(1024);
+fn extract_words(text: &str, mbar: MultiProgress) -> Vec<Token> {
+    let mut words: HashSet<Token> = HashSet::with_capacity(1024);
 
     let pb = mbar.add(
         ProgressBar::with_draw_target(
             Some(text.chars().count() as u64),
             ProgressDrawTarget::stderr_with_hz(2),
         )
-        .with_prefix("Chars"),
+        .with_prefix("Extracting Words"),
     );
 
     pb.set_style(
-        ProgressStyle::with_template("{prefix}\n[{bar:40}] {percent}% {eta_precise}")
-            .unwrap()
-            .progress_chars("#>-"),
+        ProgressStyle::with_template(
+            "{prefix}\n[{bar:40}] {percent}% {eta_precise}",
+        )
+        .unwrap()
+        .progress_chars("#>-"),
     );
+
+    let mut word_buffer: String = String::new();
 
     for c in text.chars() {
-        chars.insert(c.to_string());
-        pb.inc(1)
-    }
-    pb.finish();
-    Vec::from_iter(chars)
-}
-
-/// Return Vec of unique char pairs from text, filtred by frequency
-fn extract_pairs(text: &str, mbar: MultiProgress) -> Vec<String> {
-    let mut pairs: HashSet<String> = HashSet::with_capacity(16384);
-
-    let pb = mbar.add(
-        ProgressBar::with_draw_target(
-            Some(text.chars().count() as u64),
-            ProgressDrawTarget::stderr_with_hz(2),
-        )
-        .with_prefix("Pairs"),
-    );
-
-    pb.set_style(
-        ProgressStyle::with_template("{prefix}\n[{bar:40}] {percent}% {eta_precise}")
-            .unwrap()
-            .progress_chars("#>-"),
-    );
-
-    let chars: Vec<char> = text.chars().collect();
-
-    for pair in chars.windows(2) {
-        pairs.insert(format!("{}{}", pair[0], pair[1]));
+        match c {
+            ' ' => {
+                words.insert(
+                    Token::Word(std::mem::take(&mut word_buffer))
+                );
+                words.insert(Token::Space);
+            }
+            _ => {
+                word_buffer.push(c);
+            }
+        }
         pb.inc(1);
     }
     pb.finish();
-    Vec::from_iter(pairs)
+    Vec::from_iter(words)
 }
 
 fn push_tokens_to_toml(tokens: Vec<String>, out_path: &str) -> Result<(), Box<dyn Error>> {
@@ -125,7 +111,7 @@ fn push_tokens_to_toml(tokens: Vec<String>, out_path: &str) -> Result<(), Box<dy
 pub fn tokens_ui() {
     let mut input_file: String = String::new();
     let mut output_file: String = String::new();
-    let result: Vec<String>;
+    let result: Vec<Token>;
 
     println!("== Tokenizator | Parse text to CLM tokens ==\n");
 
