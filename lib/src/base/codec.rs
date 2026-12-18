@@ -1,14 +1,13 @@
 use std::fs::File;
 use std::io::{Seek, SeekFrom, Write};
 
-use bimap::BiMap;
-use toml::{self, Table, Value};
+use toml;
 
-use super::model::{ModelMetadata, Token};
+use super::model::{Model, ModelMetadata, Token};
 
 pub struct ModelFile {
+    model: Model,
     file: File,
-    table: Table,
 }
 
 #[derive(Debug)]
@@ -33,12 +32,20 @@ impl ModelFile {
         file.write_all(init_state.as_bytes())
             .or(Err(CodecError::WriteFault))?;
 
-        let table: Table = toml::from_str(&init_state).or(Err(CodecError::DeserializationFault))?;
+        let model: Model = Model::default();
 
-        Ok(Self { file, table })
+        Ok(Self { file, model })
     }
 
-    /// Sync file with table
+    pub fn get_metadata(&self) -> &ModelMetadata {
+        &self.model.metadata
+    }
+
+    pub fn get_mut_metadata(&mut self) -> &mut ModelMetadata {
+        &mut self.model.metadata
+    }
+
+    /// Sync file with model
     pub fn sync_file(&mut self) -> Result<(), CodecError> {
         self.file.set_len(0).or(Err(CodecError::WriteFault))?;
         self.file
@@ -47,7 +54,7 @@ impl ModelFile {
 
         self.file
             .write_all(
-                toml::to_string(&self.table)
+                toml::to_string(&self.model)
                     .or(Err(CodecError::SerializationFault))?
                     .as_bytes(),
             )
@@ -58,30 +65,17 @@ impl ModelFile {
 
     /// Add new token to vocabluary, without syncing
     pub fn add_token(&mut self, token: Token) -> Result<(), CodecError> {
-        let raw_metadata = self
-            .table
-            .remove("metadata")
-            .ok_or(CodecError::NoSuchTable)?;
-        let mut metadata: ModelMetadata =
-            Value::try_into(raw_metadata).or(Err(CodecError::DeserializationFault))?;
+        let try_insert = self
+            .model
+            .tokens
+            .insert_no_overwrite(token, self.get_metadata().tokens_count);
 
-        metadata.tokens_count += 1;
-
-        let raw_tokens = self.table.remove("tokens").ok_or(CodecError::NoSuchTable)?;
-        let mut tokens: BiMap<Token, u64> =
-            Value::try_into(raw_tokens).or(Err(CodecError::DeserializationFault))?;
-
-        tokens.insert(token, metadata.tokens_count);
-
-        self.table.insert(
-            "metadata".to_string(),
-            Value::try_from(metadata).or(Err(CodecError::SerializationFault))?,
-        );
-        self.table.insert(
-            "tokens".to_string(),
-            Value::try_from(tokens).or(Err(CodecError::SerializationFault))?,
-        );
-
+        match try_insert {
+            Ok(()) => {
+                self.get_mut_metadata().tokens_count += 1;
+            }
+            _ => {}
+        }
         Ok(())
     }
 }
