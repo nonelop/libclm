@@ -57,10 +57,9 @@ impl ModelFile {
     }
 }
 
-
 impl Deref for ModelFile {
     type Target = Model;
-    
+
     fn deref(&self) -> &Self::Target {
         &self.model
     }

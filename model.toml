@@ -1,0 +1,33 @@
+[metadata]
+tokens_count = 8
+
+[tokens]
+Language = 2
+are = 4
+Models = 3
+" " = 1
+thing = 6
+Chain = 0
+cool = 5
+"" = 7
+
+[connections.0]
+1 = 1.0
+
+[connections.4]
+1 = 1.0
+
+[connections.6]
+7 = 1.0
+
+[connections.1]
+6 = 1.0
+
+[connections.2]
+1 = 1.0
+
+[connections.3]
+1 = 1.0
+
+[connections.5]
+1 = 1.0

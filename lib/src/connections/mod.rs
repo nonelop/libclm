@@ -4,7 +4,7 @@ use bimap::BiMap;
 use ordered_float::OrderedFloat;
 
 impl ConnectionsMap {
-    pub fn from_stream(stream: TokensStream, model: &Model) -> Result<Self, DataError> {
+    pub fn from_stream(stream: &TokensStream, model: &Model) -> Result<Self, DataError> {
         let mut result = ConnectionsMap::default();
 
         for tokens in stream.windows(2) {

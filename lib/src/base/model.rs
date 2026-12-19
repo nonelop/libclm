@@ -19,7 +19,7 @@ pub enum Token {
     Dot,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct TokensStream(pub Vec<Token>);
 
 #[derive(Debug, Serialize, Deserialize, Default)]
@@ -53,37 +53,17 @@ impl Default for Model {
     }
 }
 
-impl From<String> for Token {
-    fn from(value: String) -> Self {
-        if value == " " {
-            Self::Space
-        } else if value == "," {
-            Self::Comma
-        } else if value == "." {
-            Self::Dot
-        } else {
-            Self::Word(value)
-        }
-    }
-}
-
-impl From<Token> for String {
-    fn from(value: Token) -> Self {
-        match value {
-            Token::Word(word) => word,
-            Token::Space => String::from(" "),
-            Token::Comma => String::from(","),
-            Token::Dot => String::from("."),
-            Token::EOF => String::from(""),
-        }
-    }
-}
-
 impl Deref for TokensStream {
     type Target = Vec<Token>;
 
     fn deref(&self) -> &Self::Target {
         &self.0
+    }
+}
+
+impl DerefMut for TokensStream {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
     }
 }
 
