@@ -1,9 +1,10 @@
 use std::fs::File;
 use std::io::{Seek, SeekFrom, Write};
+use std::ops::{Deref, DerefMut};
 
 use toml;
 
-use super::model::{Model, ModelMetadata, Token};
+use super::model::{Model, ModelMetadata};
 
 pub struct ModelFile {
     model: Model,
@@ -20,7 +21,7 @@ pub enum CodecError {
 }
 
 impl ModelFile {
-    /// Creates new file with given name (in TOML format) and new table with synced content
+    /// Creates new file with given name (in TOML format) and new model with synced content
     pub fn new(file_name: &str) -> Result<Self, CodecError> {
         let init_state: String = format!(
             "[metadata]\n{}\n\n[tokens]\n\n[connections]",
@@ -35,14 +36,6 @@ impl ModelFile {
         let model: Model = Model::default();
 
         Ok(Self { file, model })
-    }
-
-    pub fn get_metadata(&self) -> &ModelMetadata {
-        &self.model.metadata
-    }
-
-    pub fn get_mut_metadata(&mut self) -> &mut ModelMetadata {
-        &mut self.model.metadata
     }
 
     /// Sync file with model
@@ -62,20 +55,19 @@ impl ModelFile {
 
         Ok(())
     }
+}
 
-    /// Add new token to vocabluary, without syncing
-    pub fn add_token(&mut self, token: Token) -> Result<(), CodecError> {
-        let try_insert = self
-            .model
-            .tokens
-            .insert_no_overwrite(token, self.get_metadata().tokens_count);
 
-        match try_insert {
-            Ok(()) => {
-                self.get_mut_metadata().tokens_count += 1;
-            }
-            _ => {}
-        }
-        Ok(())
+impl Deref for ModelFile {
+    type Target = Model;
+    
+    fn deref(&self) -> &Self::Target {
+        &self.model
+    }
+}
+
+impl DerefMut for ModelFile {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.model
     }
 }

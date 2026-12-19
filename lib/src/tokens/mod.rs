@@ -1,6 +1,6 @@
 //! Working with text, tokens stream, text parsing
 
-use super::base::model::{Token, TokensStram};
+use super::base::model::{Model, Token, TokensStream};
 
 impl Token {
     /// Build Token from char. Can be used for tokenize any punctuation mark.
@@ -20,14 +20,10 @@ impl Token {
     }
 }
 
-impl TokensStram {
-    pub fn new() -> Self {
-        Self(Vec::new())
-    }
-
+impl TokensStream {
     pub fn from_text(text: &str) -> Self {
         let mut buffer = String::new();
-        let mut stream = TokensStram::new();
+        let mut stream = TokensStream::default();
 
         for c in text.chars() {
             match Token::from_char(c) {
@@ -38,7 +34,7 @@ impl TokensStram {
                     if !buffer.is_empty() {
                         stream
                             .0
-                            .push(Token::Word(std::mem::replace(&mut buffer, String::new())));
+                            .push(Token::Word(std::mem::take(&mut buffer)));
                     }
                     stream.0.push(Token::from_char(c));
                 }
@@ -46,5 +42,11 @@ impl TokensStram {
         }
         stream.0.push(Token::Word(buffer));
         stream
+    }
+}
+
+impl Model {
+    pub fn get_token_id(&self, token: &Token) -> Option<u64> {
+        self.tokens.get_by_left(token).copied()
     }
 }

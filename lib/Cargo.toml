@@ -8,5 +8,6 @@ repository = "https://github.com/nonelop/libclm"
 
 [dependencies]
 bimap = { version = "0.6.3", features = ["serde"] }
+ordered-float = { version = "5.5.1", features = ["serde"] }
 serde = { version = "1.0.229", features = ["derive"] }
 toml = "1.2.3"

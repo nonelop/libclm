@@ -3,30 +3,29 @@
 //! It was used anywhere in libclm for working with models, files, etc
 
 use std::collections::HashMap;
-use std::ops::Deref;
+use std::ops::{Deref, DerefMut};
 
 use bimap::BiMap;
+use ordered_float::OrderedFloat;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(into = "String", from = "String")]
 pub enum Token {
     Word(String),
+    EOF,
     Space,
     Comma,
     Dot,
 }
 
-#[derive(Debug)]
-pub struct TokensStram(pub Vec<Token>);
+#[derive(Debug, Default)]
+pub struct TokensStream(pub Vec<Token>);
 
-#[derive(Serialize, Deserialize)]
-pub struct Connection(HashMap<u64, f32>);
+#[derive(Debug, Serialize, Deserialize, Default)]
+pub struct ConnectionsMap(HashMap<u64, BiMap<u64, OrderedFloat<f32>>>);
 
-#[derive(Serialize, Deserialize)]
-pub struct ConnectionsMap(HashMap<u64, Vec<Connection>>);
-
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Default)]
 pub struct ModelMetadata {
     pub tokens_count: u64,
 }
@@ -38,10 +37,10 @@ pub struct Model {
     pub connections: ConnectionsMap,
 }
 
-impl Default for ModelMetadata {
-    fn default() -> Self {
-        Self { tokens_count: 0 }
-    }
+#[derive(Debug)]
+pub enum DataError {
+    NoSuchToken,
+    NoSuchConnection,
 }
 
 impl Default for Model {
@@ -54,22 +53,16 @@ impl Default for Model {
     }
 }
 
-impl Default for ConnectionsMap {
-    fn default() -> Self {
-        Self(HashMap::new())
-    }
-}
-
 impl From<String> for Token {
     fn from(value: String) -> Self {
-        if value == " ".to_string() {
-            return Self::Space;
-        } else if value == ",".to_string() {
-            return Self::Comma;
-        } else if value == ".".to_string() {
-            return Self::Dot;
+        if value == " " {
+            Self::Space
+        } else if value == "," {
+            Self::Comma
+        } else if value == "." {
+            Self::Dot
         } else {
-            return Self::Word(value);
+            Self::Word(value)
         }
     }
 }
@@ -77,18 +70,33 @@ impl From<String> for Token {
 impl From<Token> for String {
     fn from(value: Token) -> Self {
         match value {
-            Token::Word(word) => String::from(word),
+            Token::Word(word) => word,
             Token::Space => String::from(" "),
             Token::Comma => String::from(","),
             Token::Dot => String::from("."),
+            Token::EOF => String::from(""),
         }
     }
 }
 
-impl Deref for TokensStram {
+impl Deref for TokensStream {
     type Target = Vec<Token>;
 
     fn deref(&self) -> &Self::Target {
         &self.0
+    }
+}
+
+impl Deref for ConnectionsMap {
+    type Target = HashMap<u64, BiMap<u64, OrderedFloat<f32>>>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for ConnectionsMap {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
     }
 }
