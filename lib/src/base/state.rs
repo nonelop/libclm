@@ -1,4 +1,5 @@
-use super::model::{ConnectionsMap, DataError, Model, ModelMetadata, Token, TokensStream};
+use super::model::{ConnectionsMap, DataError, Model, ModelMetadata, Token, TokenId};
+use crate::tokens::{TokensStream, TokensVocabulary};
 
 use bimap::BiMap;
 use ordered_float::OrderedFloat;
@@ -12,17 +13,36 @@ impl Model {
         &mut self.metadata
     }
 
-    pub fn get_token_id(&self, token: &Token) -> Option<u64> {
-        self.tokens.get_by_left(token).copied()
+    pub fn get_token_id(&self, token: &Token) -> Option<TokenId> {
+        self.tokens.get(token).copied()
+    }
+
+    pub fn get_token_by_id(&self, id: TokenId) -> Option<&Token> {
+        self.tokens.get_token_by_id(id)
+    }
+    
+    pub fn set_vocabulary(&mut self, voc: TokensVocabulary) {
+        let mut max_size = 0;
+        for (token, _) in voc.iter() {
+            if let Token::Unit(unit) = token {
+                max_size = unit.chars().count();
+            }
+        }
+        
+        self.tokens = voc;
+        println!("{:?}", self.tokens);
+        self.metadata.max_token_size = max_size as u32
     }
 
     /// Add new token to vocabluary, without syncing
     pub fn add_token(&mut self, token: Token) {
+        let tokens_count = self.get_metadata().tokens_count;
+        
         let try_insert = self
             .tokens
-            .insert_no_overwrite(token, self.get_metadata().tokens_count);
+            .insert(token, tokens_count);
 
-        if let Ok(()) = try_insert {
+        if let None = try_insert {
             self.get_mut_metadata().tokens_count += 1;
         }
     }
@@ -38,7 +58,7 @@ impl Model {
             self.get_token_id(&to).ok_or(DataError::NoSuchToken)?,
         );
 
-        let mut connection: BiMap<u64, OrderedFloat<f32>> = BiMap::new();
+        let mut connection: BiMap<TokenId, OrderedFloat<f32>> = BiMap::new();
         connection.insert(to_id, weight);
 
         self.connections.insert(from_id, connection);
@@ -50,7 +70,7 @@ impl Model {
         &mut self,
         stream: &TokensStream,
     ) -> Result<(), DataError> {
-        self.connections = ConnectionsMap::from_stream(stream, self)?;
+        self.connections = ConnectionsMap::from_stream(stream)?;
         Ok(())
     }
 }
