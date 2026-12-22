@@ -9,9 +9,7 @@ pub enum Token {
     Unk,
 }
 
-#[derive(
-    Debug, Default, Clone, Copy, Serialize, Deserialize, Hash, Eq, PartialEq, PartialOrd, Ord,
-)]
+#[derive(Debug, Default, Clone, Copy, Serialize, Deserialize, Hash, Eq, PartialEq)]
 pub struct TokenId(pub u32);
 
 #[derive(Debug, Default, Clone, Eq, PartialEq)]

@@ -1,8 +1,7 @@
 use std::fs;
 use std::io::ErrorKind as IOErrorKind;
 
-use crate::data::errors::CodecError;
-use crate::data::model::Model;
+use crate::data::{Model, errors::CodecError};
 
 use toml::{self, de::Error as TomlError};
 
@@ -16,7 +15,7 @@ pub fn load(path: &str) -> Result<Model, CodecError> {
                 return Err(CodecError::FileNotFound);
             }
             _ => {
-                return Err(CodecError::ReadingError);
+                return Err(CodecError::ReadingError(Box::new(e)));
             }
         },
     };
@@ -24,7 +23,7 @@ pub fn load(path: &str) -> Result<Model, CodecError> {
     let try_load_toml: Result<Model, TomlError> = toml::from_str(&load_string);
     match try_load_toml {
         Ok(result) => Ok(result),
-        Err(_) => Err(CodecError::DeserializeError),
+        Err(e) => Err(CodecError::DeserializeError(Box::new(e))),
     }
 }
 
@@ -33,14 +32,14 @@ pub fn save(path: &str, model: &Model) -> Result<(), CodecError> {
 
     let to_string = match try_to_string {
         Ok(to_string) => to_string,
-        Err(_) => {
-            return Err(CodecError::SerializeError);
+        Err(e) => {
+            return Err(CodecError::SerializeError(Box::new(e)));
         }
     };
 
     let try_save = fs::write(path, to_string);
-    if let Err(_) = try_save {
-        return Err(CodecError::WritingError);
+    if let Err(e) = try_save {
+        return Err(CodecError::WritingError(Box::new(e)));
     }
 
     Ok(())
