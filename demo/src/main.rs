@@ -1,22 +1,20 @@
-use libclm::base::{codec::ModelFile, model::TokensStream};
-use libclm::generation::Generator;
+use libclm::codec::binary_codec;
+use libclm::prelude::*;
+
+use std::fs;
 
 fn main() {
-    let mut model = ModelFile::new("model.toml").expect("Failed to create model file");
+    let mut model = Model::default();
 
-    let text = "Chain Language Models are cool thing";
+    let text = fs::read_to_string("assets/asset.txt").unwrap();
 
-    let stream = TokensStream::from_text(text).with_eof();
+    let voc = Vocabulary::from_text(&text, 512);
+    let stream = TokensStream::from_text(&text, &voc);
 
-    for t in stream.iter() {
-        model.add_token(t.clone())
-    }
+    model.set_vocabulary(voc);
 
-    model.set_connections_map_from_stream(&stream).unwrap();
+    let connections = ConnectionsMap::from_stream(&stream);
+    model.set_connections(connections);
 
-    model.sync_file().expect("Failed to sync file");
-
-    let next = model.predict_next(&stream);
-
-    println!("{}", next)
+    binary_codec::save("assets/CLM_AI.clm", &model).unwrap();
 }
