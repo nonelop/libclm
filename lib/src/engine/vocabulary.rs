@@ -46,12 +46,25 @@ impl Vocabulary {
         }
         result
     }
+    
+    pub fn tokens_count(&self) -> u32 {
+        self.values().count() as u32
+    }
+    
+    pub fn get_token(&self, id: TokenId) -> Option<&Token> {
+        for (token, token_id) in self.iter() {
+            if *token_id == id {
+                return Some(token);
+            }
+        }
+        None
+    }
 
-    pub const fn eof_token_id() -> TokenId {
+    pub const fn eof_token_id(&self) -> TokenId {
         TokenId(u32::MAX - 1)
     }
 
-    pub const fn unknown_token_id() -> TokenId {
+    pub const fn unknown_token_id(&self) -> TokenId {
         TokenId(u32::MAX - 2)
     }
 }

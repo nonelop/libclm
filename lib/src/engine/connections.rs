@@ -27,9 +27,29 @@ impl ConnectionsMap {
             self.insert(from, map);
         }
     }
+    
+    /// Turn all weights to sum of 1. e.g. {12: 1.0, 53: 7.0, 23: 0.2} -> {12: 0.1, 53: 0.7, 23: 0.2}
+    pub fn normalize_weights(&mut self) {
+        for (_, map) in self.iter_mut() {
+            let sum: f32 = map.iter().map(|(_, w)| **w).sum();
+            
+            if sum != 0.0 {
+                for (_, weight) in map.iter_mut() {
+                    **weight = **weight / sum;
+                }
+            }
+        }
+    }
+
+    pub fn get_connections_from(&self, from: TokenId) -> Option<&HashMap<TokenId, Weight>> {
+        if let Some(map) = self.get(&from) {
+            return Some(map);
+        }
+        None
+    }
 
     pub fn get_weight(&self, from: TokenId, to: TokenId) -> Option<&Weight> {
-        if let Some(map) = self.get(&from) {
+        if let Some(map) = self.get_connections_from(from) {
             if let Some(weight) = map.get(&to) {
                 return Some(weight);
             }

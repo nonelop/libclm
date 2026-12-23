@@ -23,7 +23,7 @@ impl TokensStream {
                 }
 
                 if offset == 1 {
-                    result.push(Vocabulary::unknown_token_id());
+                    result.push(vocabulary.unknown_token_id());
                     index += 1;
                 }
             }

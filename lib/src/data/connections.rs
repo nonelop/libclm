@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Serialize, Deserialize, Default, Eq, PartialEq)]
 pub struct ConnectionsMap(HashMap<TokenId, HashMap<TokenId, Weight>>);
 
-#[derive(Debug, Serialize, Deserialize, Default, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, Default, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
 pub struct Weight(OrderedFloat<f32>);
 
 impl Deref for ConnectionsMap {
