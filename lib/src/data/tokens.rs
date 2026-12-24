@@ -1,5 +1,5 @@
-use std::ops::{Deref, DerefMut};
 use std::fmt::Display;
+use std::ops::{Deref, DerefMut};
 
 use serde::{Deserialize, Serialize};
 
@@ -43,7 +43,7 @@ impl Display for Token {
         match self {
             Token::Unit(unit) => write!(f, "{unit}"),
             Token::EOF => write!(f, "\n\n"),
-            Token::Unk => write!(f, "<unk>")
+            Token::Unk => write!(f, "<unk>"),
         }
     }
 }

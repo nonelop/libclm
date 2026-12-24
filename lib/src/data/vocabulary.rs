@@ -27,7 +27,7 @@ impl Default for Vocabulary {
         let mut default = Self(HashMap::new());
         default.0.insert(Token::EOF, default.eof_token_id());
         default.0.insert(Token::Unk, default.unknown_token_id());
-        
+
         default
     }
 }
