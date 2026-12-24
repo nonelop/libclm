@@ -7,12 +7,10 @@ use crate::data::*;
 fn binary_save_load() {
     let mut model = Model::default();
     let voc = Vocabulary::from_text("Hello, World!", 10);
-    let conns = ConnectionsMap::from_stream(
-        &TokensStream::from_text("Hello, World!", &voc), 
-        None,
-    );
-    
+    let conns = ConnectionsMap::from_stream(&TokensStream::from_text("Hello, World!", &voc), None);
+
     model.set_vocabulary(voc);
+    model.set_connections(conns);
     model.mut_metadata().set_name("Test".to_string());
 
     save("test.clm", &model).unwrap();

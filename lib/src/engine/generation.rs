@@ -1,16 +1,33 @@
-use crate::data::{Model, TokenId, TokensStream, Weight};
+use crate::data::{ConnectionsMap, Model, TokenId, TokensStream, Weight, WeightsMap};
 
 use rand::RngExt;
 
 impl Model {
     pub fn predict_token(&self, stream: &TokensStream) -> TokenId {
+        let mut rng = rand::rng();
         let unknown_token = self.vocabulary().unknown_token_id();
 
         let last = stream.last().unwrap_or(&unknown_token);
+        let context: Vec<&TokenId> = stream[stream.len().saturating_sub(33)..].iter().collect();
 
-        let mut rng = rand::rng();
+        let context_maps: Vec<ConnectionsMap> = context
+            .iter()
+            .map(|t| {
+                self.connections()
+                    .get_connections_from(**t)
+                    .unwrap_or(ConnectionsMap::default())
+            })
+            .collect();
 
-        if let Some(map) = self.connections().get_connections_from(*last) {
+        let mut context_map = ConnectionsMap::default();
+
+        for c in context_maps {
+            context_map.apply_weights(&c);
+        }
+        
+        context_map.apply_weights(self.connections());
+
+        if let Some(map) = context_map.get_weights_from(*last) {
             let activation: f32 = rng.random_range(0.2..=1.0);
 
             let mut result = unknown_token;
