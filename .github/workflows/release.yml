@@ -29,7 +29,7 @@ jobs:
             bin_name: libclm-tui.exe
 
           # macOS (Intel)
-          - os: macos-13
+          - os: macos-15-intel
             target: x86_64-apple-darwin
             asset_name: libclm-tui-macos-intel
             bin_name: libclm-tui
@@ -54,7 +54,7 @@ jobs:
         
       - name: Rename binary
         shell: bash
-        run: cp target/${{ matrix.target }}/release/${{ matrix.bin_name }} ${{ matrix.asset_name }}
+        run: mv target/${{ matrix.target }}/release/${{ matrix.bin_name }} target/${{ matrix.target }}/release/${{ matrix.asset_name }}
 
 
       - name: Upload binary to GitHub Release
