@@ -26,9 +26,9 @@ fn voc_max_token_size() {
 fn voc_from_text() {
     let voc = Vocabulary::from_text("Hello, World!", 10);
 
-    assert_eq!(voc.get(&Token::Unit("H".to_string())), Some(&TokenId(1)));
-    assert_eq!(voc.get(&Token::Unit("!".to_string())), Some(&TokenId(10)));
-    assert_eq!(voc.get(&Token::Unit("o".to_string())), Some(&TokenId(4)))
+    assert_eq!(voc.get_id(&Token::Unit("H".to_string())), TokenId(1));
+    assert_eq!(voc.get_id(&Token::Unit("!".to_string())), TokenId(10));
+    assert_eq!(voc.get_id(&Token::Unit("o".to_string())), TokenId(4))
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn conns_from_stream() {
 
     let stream = TokensStream::from_text("frogs are cool", &voc);
 
-    let conns = ConnectionsMap::from_stream(&stream);
+    let conns = ConnectionsMap::from_stream(&stream, None);
 
     assert_eq!(
         conns.get_weight(

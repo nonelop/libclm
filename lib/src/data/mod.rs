@@ -4,7 +4,7 @@ pub mod model;
 pub mod tokens;
 pub mod vocabulary;
 
-pub use connections::{ConnectionsMap, Weight};
+pub use connections::{ConnectionsMap, Weight, WeightsMap};
 pub use model::{Metadata, Model};
 pub use tokens::{Token, TokenId, TokensStream};
 pub use vocabulary::Vocabulary;

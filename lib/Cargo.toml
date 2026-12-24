@@ -9,5 +9,5 @@ repository = "https://github.com/nonelop/libclm"
 [dependencies]
 ordered-float = { version = "5.5.1", features = ["serde"] }
 postcard = { version = "1.2.0", features = ["alloc"] }
+rand = "0.10.5"
 serde = { version = "1.0.229", features = ["derive"] }
-toml = "1.2.3"

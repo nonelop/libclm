@@ -1,3 +1,4 @@
+use std::fmt::Display;
 use std::ops::{Deref, DerefMut};
 
 use serde::{Deserialize, Serialize};
@@ -34,5 +35,15 @@ impl Deref for TokensStream {
 impl DerefMut for TokensStream {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.0
+    }
+}
+
+impl Display for Token {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Token::Unit(unit) => write!(f, "{unit}"),
+            Token::EOF => write!(f, "\n\n"),
+            Token::Unk => write!(f, "<unk>"),
+        }
     }
 }
