@@ -8,7 +8,7 @@ impl Model {
         let unknown_token = self.vocabulary().unknown_token_id();
 
         let last = stream.last().unwrap_or(&unknown_token);
-        let context: Vec<&TokenId> = stream[stream.len().saturating_sub(33)..].iter().collect();
+        let context: Vec<&TokenId> = stream[stream.len().saturating_sub(11)..].iter().collect();
 
         let context_maps: Vec<ConnectionsMap> = context
             .iter()
