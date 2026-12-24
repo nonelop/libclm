@@ -1,135 +1,171 @@
-use libclm::codec::binary_codec;
-use libclm::prelude::*;
+use libclm::codec::binary_codec::*;
+use libclm::data::*;
 
 use std::fs;
 use std::io::{self, Write};
 
 fn main() {
-    clear_screen();
-    print_hello();
-    
+    cls();
+    hello_message();
+
     loop {
-        let input = get_input("Option");
-        
-        if input == "q" {
+        let option = get_input("Option");
+
+        if option == "q" {
+            cls();
             break;
         }
-        
-        if input == "1" {
-            load_and_dialog();
-        } else if input == "2" {
-            let input = get_input("Path to text");
-            
-            let try_text = fs::read_to_string(&input);
-            let text = match try_text {
-                Ok(text) => text,
+
+        if option == "1" {
+            let path = get_input("Path to model");
+            let model = load(&path);
+
+            let model = match model {
+                Ok(model) => model,
                 Err(e) => {
                     println!("Error: {:?}", e);
                     continue;
                 }
             };
-            
-            let voc = Vocabulary::from_text(&text, 12800);
-            let mut conns = ConnectionsMap::from_text(&text, &voc);
-            conns.normalize_weights();
-            
-            let mut model = Model::default();
-            model.set_connections(conns);
-            model.set_vocabulary(voc);
-            
-            let name = get_input("Model name");
-            model.mut_metadata().set_name(name);
-            
-            let path_to_save = get_input("Path to save");
-            let try_save = binary_codec::save(&path_to_save, &model);
-            if let Err(e) = try_save {
-                println!("failed to save: {:?}", e)
+
+            cls();
+            model_info(&model);
+            run_conversation(&model);
+
+            hello_message();
+            continue;
+        } else if option == "2" {
+            cls();
+            training_message();
+            println!();
+            loop {
+                let path_to_text = get_input("Path to text");
+
+                let try_text = fs::read_to_string(path_to_text);
+                let text = match try_text {
+                    Ok(text) => text,
+                    Err(e) => {
+                        println!("Error while openning file: {e}");
+                        continue;
+                    }
+                };
+
+                let tokens_count_str = get_input("Tokens count");
+                let try_tokens_count = tokens_count_str.parse::<u32>();
+                let tokens_count = match try_tokens_count {
+                    Ok(count) => count,
+                    Err(e) => {
+                        println!("Cannot parse: {e}\nPlease type a number\n");
+                        continue;
+                    }
+                };
+
+                let name = get_input("Model name");
+
+                println!("Training started");
+
+                let model = Model::train(
+                    &text,
+                    model::TrainConfig {
+                        tokens_count,
+                        name: Some(name),
+                    },
+                );
+
+                let path_to_save = get_input("Path to save");
+
+                if let Err(e) = save(&path_to_save, &model) {
+                    println!("Failed to save model: {:?}", e)
+                }
+                
+                cls();
+                hello_message();
+                break;
             }
-            
-            let is_run = get_input("Run model now [Y or N]");
-            if is_run == "Y" {
-                run_model(&model);
-            }
+        } else {
+            println!("Unknown option");
         }
     }
 }
 
-fn load_and_dialog() {
-    let input = get_input("Path to model");
-    
-    let try_model = binary_codec::load(&input);
-    match try_model {
-        Ok(model) => {
-            clear_screen();
-            print_banner(&model);
-            run_model(&model);
-        },
-        
-        Err(e) => {
-            println!("Failed to open model: {:?}", e);
-        }
-    }
-}
+fn run_conversation(model: &Model) {
+    println!("/q to exit");
+    let mut gen_stream = TokensStream::default();
 
-fn run_model(model: &Model) {
     loop {
-        let input = get_input("Input");
-        let gen_stream = TokensStream::from_text(&input, model.vocabulary());
-        
-        print!("  Model > ");
-        io::stdout().flush().unwrap();
-        for _ in 0..=100 {
-            let token = model.predict_token(&gen_stream);
-            print!("{}", model.vocabulary().get_token(token));
+        println!();
+        let input = get_input("Message");
+        println!();
+
+        if input == "/q" {
+            break;
         }
+
+        gen_stream.extend(TokensStream::from_text(&input, model.vocabulary()).iter());
+
+        print!(" Model > ");
+        io::stdout().flush().unwrap();
+
+        for _ in 0..=128 {
+            let id = model.predict_token(&gen_stream);
+
+            print!("{}", model.vocabulary().get_token(id));
+            io::stdout().flush().unwrap();
+
+            gen_stream.push(id);
+        }
+
+        println!()
     }
 }
 
 fn get_input(prefix: &str) -> String {
     let mut input = String::new();
-    print!("  {prefix} > ");
+
+    print!(" {prefix} > ");
     io::stdout().flush().unwrap();
-    io::stdin().read_line(&mut input).expect("Failed to read_line");
+
+    io::stdin()
+        .read_line(&mut input)
+        .expect("Failed to read line");
     input = input.trim().to_string();
+
     input
 }
 
-fn print_hello() {
-    println!("  CLM TUI");
-    println!("  ┌───────────────────────────────");
-    println!("  │");
-    println!("  ├─ 1  Run model");
-    println!("  ├─ 2  Create model");
-    println!("  │");
-    println!("  └─ q  Exit");
-    println!()
+fn cls() {
+    print!("\x1b[2J\x1b[H");
+    io::stdout().flush().unwrap();
 }
 
-fn clear_screen() {
-    println!("\x1b[2J\x1b[H");
-}
-
-fn print_banner(model: &Model) {
-    let name = model
-        .metadata()
-        .name()
-        .map(String::as_str)
-        .unwrap_or("unnamed");
+fn hello_message() {
     println!();
-    println!("   Chain Language Model");
-    println!("   ├─ name       : {}", name);
+    println!("──────── CLM Studio ────────");
+    println!("│");
+    println!("├ 1. Run model");
+    println!("├ 2. Train model");
+    println!("│");
+    println!("├ q. Quit");
+    println!();
+}
+
+fn model_info(model: &Model) {
+    println!();
+    println!("──────── Model ────────");
+    println!("│");
     println!(
-        "   ├─ vocab      : {} tokens",
-        model.metadata().tokens_count()
+        "├ Name: {}",
+        model.metadata().name().unwrap_or(&"Unnamed".to_string())
     );
+    println!("│");
+    println!("├ Vocabulary: {} tk", model.vocabulary().tokens_count());
     println!(
-        "   ├─ max_token  : {} chars",
-        model.metadata().max_token_size()
-    );
-    println!(
-        "   └─ conn_map   : {} conns",
+        "├ Connections: {} weights",
         model.connections().connections_count()
     );
-    println!("   ──────────────────────────────────────");
     println!();
+}
+
+fn training_message() {
+    println!("──────── Training ────────");
 }

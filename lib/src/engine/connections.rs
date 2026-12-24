@@ -1,8 +1,6 @@
 use crate::data::{ConnectionsMap, Token, Vocabulary, Weight, WeightsMap};
 use crate::data::{TokenId, TokensStream};
 
-use std::io::{self, Write};
-
 impl ConnectionsMap {
     pub fn from_stream(stream: &TokensStream, weight: Option<f32>) -> Self {
         let mut result = ConnectionsMap::default();
@@ -31,8 +29,6 @@ impl ConnectionsMap {
         }
 
         let stream = TokensStream::from_text(text, vocabulary);
-        
-        let mut i = 0;
 
         for pair in stream.windows(2) {
             let (left_token, right_token) =
@@ -41,16 +37,13 @@ impl ConnectionsMap {
             if let Token::Unit(left_unit) = left_token
                 && let Token::Unit(right_unit) = right_token
             {
-                print!("\r[{}] -> [{}] {}/{} tk", left_unit, right_unit, i, stream.len());
-                io::stdout().flush().unwrap();
                 result.cross_connect(left_unit, right_unit, vocabulary);
             }
-            i += 1;
         }
 
-        let mut map = ConnectionsMap::from_stream(&stream, None);
+        let map = ConnectionsMap::from_stream(&stream, None);
 
-        result.extend(map.drain());
+        result.apply_weights(&map);
 
         result
     }
@@ -85,10 +78,10 @@ impl ConnectionsMap {
             if let Some(weight) = map.get_mut_by_id(to) {
                 **weight += value;
             } else {
-                map.push((to, Weight::from(1.0)));
+                map.push((to, Weight::from(value)));
             }
         } else {
-            let map: Vec<(TokenId, Weight)> = Vec::from_iter([(to, Weight::from(1.0))]);
+            let map: Vec<(TokenId, Weight)> = Vec::from_iter([(to, Weight::from(value))]);
 
             self.insert(from, WeightsMap::from(map));
         }
@@ -107,15 +100,36 @@ impl ConnectionsMap {
         }
     }
 
-    pub fn get_connections_from(&self, from: TokenId) -> Option<&WeightsMap> {
+    pub fn apply_weights(&mut self, connections: &ConnectionsMap) {
+        for (from, weights) in connections.iter() {
+            for (to, weight) in weights.iter() {
+                self.add_weight(*from, *to, **weight);
+            }
+        }
+    }
+
+    pub fn get_weights_from(&self, from: TokenId) -> Option<&WeightsMap> {
         if let Some(map) = self.get(&from) {
             return Some(map);
         }
         None
     }
 
+    pub fn get_connections_from(&self, from: TokenId) -> Option<ConnectionsMap> {
+        if let Some(map) = self.get(&from) {
+            let mut result = ConnectionsMap::default();
+
+            for (to, weight) in map.iter() {
+                result.add_weight(from, *to, **weight);
+            }
+
+            return Some(result);
+        }
+        None
+    }
+
     pub fn get_weight(&self, from: TokenId, to: TokenId) -> Option<&Weight> {
-        if let Some(map) = self.get_connections_from(from) {
+        if let Some(map) = self.get_weights_from(from) {
             if let Some(weight) = map.get_by_id(to) {
                 return Some(weight);
             }

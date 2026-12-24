@@ -18,7 +18,29 @@ pub struct Model {
     connections: ConnectionsMap,
 }
 
+pub struct TrainConfig {
+    pub tokens_count: u32,
+    pub name: Option<String>,
+}
+
 impl Model {
+    pub fn train(text: &str, config: TrainConfig) -> Self {
+        let mut model = Self::default();
+
+        let vocabulary = Vocabulary::from_text(text, config.tokens_count);
+        model.set_vocabulary(vocabulary);
+
+        let mut connections = ConnectionsMap::from_text(text, model.vocabulary());
+        connections.normalize_weights();
+        model.set_connections(connections);
+
+        if let Some(name) = config.name {
+            model.mut_metadata().set_name(name);
+        }
+
+        model
+    }
+
     pub fn metadata(&self) -> &Metadata {
         &self.metadata
     }
@@ -31,8 +53,8 @@ impl Model {
         &self.vocabulary
     }
 
-    pub fn set_vocabulary(&mut self, voc: Vocabulary) {
-        self.vocabulary = voc;
+    pub fn set_vocabulary(&mut self, vocabulary: Vocabulary) {
+        self.vocabulary = vocabulary;
         self.metadata
             .set_tokens_count(self.vocabulary.tokens_count());
         self.metadata
