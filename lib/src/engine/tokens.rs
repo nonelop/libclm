@@ -1,4 +1,4 @@
-use crate::data::{Token, TokenId, TokensStream, Vocabulary};
+use crate::data::{Token, TokensStream, Vocabulary};
 
 impl Token {
     pub fn from_str(v: &str, vocabulary: &Vocabulary) -> Self {

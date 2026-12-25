@@ -4,8 +4,11 @@ use libclm::data::*;
 
 use rayon::prelude::*;
 
+use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
+
 use std::fs;
 use std::io::{self, Write};
+use std::time::Duration;
 
 fn main() {
     cls();
@@ -65,8 +68,6 @@ fn main() {
 
                 let name = get_input("Model name");
 
-                println!("Training started");
-
                 let model = threaded_train(
                     &text,
                     model::TrainConfig {
@@ -92,9 +93,20 @@ fn main() {
 }
 
 fn threaded_train(text: &str, config: TrainConfig) -> Model {
+    let pb = ProgressBar::new_spinner();
+    pb.set_style(ProgressStyle::with_template(" {prefix:.cyan} {spinner} [{elapsed_precise}] {msg}").unwrap());
+    
+    pb.set_draw_target(ProgressDrawTarget::stderr_with_hz(1));
+    pb.set_prefix("Training");
+    pb.enable_steady_tick(Duration::from_millis(500));
+    
+    pb.set_message("Build vocabulary");
     let vocabulary = Vocabulary::from_text(text, config.tokens_count);
+    
+    pb.set_message("Build stream");
     let stream = TokensStream::from_text(text, &vocabulary);
 
+    pb.set_message("Build connections");
     let mut connections = stream
         .par_windows(2)
         .with_min_len(10_000)
@@ -116,6 +128,9 @@ fn threaded_train(text: &str, config: TrainConfig) -> Model {
         .mut_metadata()
         .set_name(config.name.unwrap_or("Unnamed".to_string()));
 
+    pb.set_style(ProgressStyle::with_template("{spinner} {prefix} [{elapsed_precise}] {msg:.green}").unwrap());
+    pb.finish_with_message("Successful");
+        
     model
 }
 
