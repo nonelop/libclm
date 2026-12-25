@@ -1,5 +1,8 @@
 use libclm::codec::binary_codec::*;
+use libclm::data::model::TrainConfig;
 use libclm::data::*;
+
+use rayon::prelude::*;
 
 use std::fs;
 use std::io::{self, Write};
@@ -64,7 +67,7 @@ fn main() {
 
                 println!("Training started");
 
-                let model = Model::train(
+                let model = threaded_train(
                     &text,
                     model::TrainConfig {
                         tokens_count,
@@ -77,7 +80,7 @@ fn main() {
                 if let Err(e) = save(&path_to_save, &model) {
                     println!("Failed to save model: {:?}", e)
                 }
-                
+
                 cls();
                 hello_message();
                 break;
@@ -86,6 +89,34 @@ fn main() {
             println!("Unknown option");
         }
     }
+}
+
+fn threaded_train(text: &str, config: TrainConfig) -> Model {
+    let vocabulary = Vocabulary::from_text(text, config.tokens_count);
+    let stream = TokensStream::from_text(text, &vocabulary);
+
+    let mut connections = stream
+        .par_windows(2)
+        .with_min_len(10_000)
+        .fold(ConnectionsMap::default, |mut map, pair| {
+            map.connect_pair((pair[0], pair[1]), &vocabulary);
+            map
+        })
+        .reduce(ConnectionsMap::default, |mut a, b| {
+            a.apply_weights(&b);
+            a
+        });
+
+    connections.normalize_weights();
+
+    let mut model = Model::default();
+    model.set_vocabulary(vocabulary);
+    model.set_connections(connections);
+    model
+        .mut_metadata()
+        .set_name(config.name.unwrap_or("Unnamed".to_string()));
+
+    model
 }
 
 fn run_conversation(model: &Model) {
@@ -109,7 +140,9 @@ fn run_conversation(model: &Model) {
         for _ in 0..=128 {
             let id = model.predict_token(&gen_stream);
 
-            print!("{}", model.vocabulary().get_token(id));
+            let token = model.vocabulary().get_token(id);
+
+            print!("{}", token);
             io::stdout().flush().unwrap();
 
             gen_stream.push(id);
@@ -158,7 +191,11 @@ fn model_info(model: &Model) {
         model.metadata().name().unwrap_or(&"Unnamed".to_string())
     );
     println!("│");
-    println!("├ Vocabulary: {} tk", model.vocabulary().tokens_count());
+    println!(
+        "├ Vocabulary: {} tk / {} max_tk",
+        model.vocabulary().tokens_count(),
+        model.metadata().max_token_size()
+    );
     println!(
         "├ Connections: {} weights",
         model.connections().connections_count()

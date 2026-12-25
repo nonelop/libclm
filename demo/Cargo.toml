@@ -5,3 +5,4 @@ edition = "2024"
 
 [dependencies]
 libclm = { path = "../lib"}
+rayon = "1.12.0"

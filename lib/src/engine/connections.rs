@@ -22,9 +22,7 @@ impl ConnectionsMap {
             return result;
         }
 
-        let chars: Vec<char> = text.chars().collect();
-
-        if chars.len() < 2 {
+        if text.chars().count() < 2 {
             return result;
         }
 
@@ -41,11 +39,15 @@ impl ConnectionsMap {
             }
         }
 
-        let map = ConnectionsMap::from_stream(&stream, None);
-
-        result.apply_weights(&map);
-
         result
+    }
+
+    pub fn connect_pair(&mut self, pair: (TokenId, TokenId), vocabulary: &Vocabulary) {
+        if let (Token::Unit(left), Token::Unit(right)) =
+            (vocabulary.get_token(pair.0), vocabulary.get_token(pair.1))
+        {
+            self.cross_connect(left, right, vocabulary);
+        }
     }
 
     /// Return Self with crossed connections of a and b.
@@ -63,6 +65,17 @@ impl ConnectionsMap {
             for j in 1..=max_token_size.min(right_chars.len()) {
                 let right_string: String = right_chars[..j].iter().collect();
                 let right_token = Token::from_str(&right_string, vocabulary);
+
+                let left_id = vocabulary.get_id(&left_token);
+                let right_id = vocabulary.get_id(&right_token);
+
+                if left_id == vocabulary.unknown_token_id()
+                    || right_id == vocabulary.unknown_token_id()
+                {
+                    println!("Unknown connection");
+                    println!("[{left_string}] -> [{right_string}]");
+                    continue;
+                }
 
                 self.add_weight(
                     vocabulary.get_id(&left_token),

@@ -1,4 +1,4 @@
-use crate::data::{ConnectionsMap, Model, TokenId, TokensStream, Weight, WeightsMap};
+use crate::data::*;
 
 use rand::RngExt;
 
@@ -24,11 +24,16 @@ impl Model {
         for c in context_maps {
             context_map.apply_weights(&c);
         }
-        
-        context_map.apply_weights(self.connections());
+
+        context_map.apply_weights(
+            &self
+                .connections()
+                .get_connections_from(*last)
+                .unwrap_or(ConnectionsMap::default()),
+        );
 
         if let Some(map) = context_map.get_weights_from(*last) {
-            let activation: f32 = rng.random_range(0.2..=1.0);
+            let activation: f32 = rng.random_range(0.7..=1.0);
 
             let mut result = unknown_token;
             let mut total = Weight::from(0.0);
