@@ -2,16 +2,12 @@ use crate::data::{Token, TokensStream, Vocabulary};
 
 impl Token {
     pub fn from_str(v: &str, vocabulary: &Vocabulary) -> Self {
-        let mut result = Token::Unk;
+        let token = Token::Unit(v.to_string());
 
-        for (token, _) in vocabulary.iter() {
-            if let Token::Unit(unit) = token {
-                if unit == v {
-                    result = token.clone();
-                }
-            }
+        if vocabulary.get_id(&token) == vocabulary.unknown_token_id() {
+            return Token::Unk;
         }
-        result
+        token
     }
 }
 
