@@ -3,51 +3,55 @@ use crate::data::*;
 use rand::RngExt;
 
 impl Model {
-    pub fn predict_token(&self, stream: &TokensStream) -> TokenId {
-        let mut rng = rand::rng();
+    pub fn prediction_weights_map(&self, stream: &TokensStream) -> WeightsMap {
         let unknown_token = self.vocabulary().unknown_token_id();
 
         let last = stream.last().unwrap_or(&unknown_token);
-        let context: Vec<&TokenId> = stream[stream.len().saturating_sub(11)..].iter().collect();
+        let context: Vec<&TokenId> = stream[stream.len().saturating_sub(4)..].iter().collect();
 
-        let context_maps: Vec<ConnectionsMap> = context
-            .iter()
-            .map(|t| {
-                self.connections()
-                    .get_connections_from(**t)
-                    .unwrap_or(ConnectionsMap::default())
-            })
-            .collect();
+        let mut context_map = WeightsMap::default();
 
-        let mut context_map = ConnectionsMap::default();
-
-        for c in context_maps {
-            context_map.apply_weights(&c);
+        for t in context.iter() {
+            context_map.apply_weights(
+                &self
+                    .connections()
+                    .get_weights_from(**t)
+                    .unwrap_or(&WeightsMap::default()),
+            );
         }
 
         context_map.apply_weights(
             &self
                 .connections()
-                .get_connections_from(*last)
-                .unwrap_or(ConnectionsMap::default()),
+                .get_weights_from(*last)
+                .unwrap_or(&WeightsMap::default()),
         );
+        
+        context_map.retain(|(id, _)|{
+            self.connections().get_weights_from(*last).unwrap_or(&WeightsMap::default()).contains_id(*id)
+        });
 
-        if let Some(map) = context_map.get_weights_from(*last) {
-            let activation: f32 = rng.random_range(0.7..=1.0);
+        context_map
+    }
 
-            let mut result = unknown_token;
-            let mut total = Weight::from(0.0);
+    pub fn predict_token(&self, stream: &TokensStream) -> TokenId {
+        let mut rng = rand::rng();
+        let unknown_token = self.vocabulary().unknown_token_id();
 
-            for (id, weight) in map.iter() {
-                *total += **weight;
-                if *total >= activation {
-                    result = *id;
-                    break;
-                }
+        let prediction_map = self.prediction_weights_map(stream);
+
+        let activation: f32 = rng.random_range(0.7..=1.0);
+
+        let mut result = unknown_token;
+        let mut total = Weight::from(0.0);
+
+        for (id, weight) in prediction_map.iter() {
+            *total += **weight;
+            if *total >= activation {
+                result = *id;
+                break;
             }
-            return result;
-        } else {
-            return unknown_token;
         }
+        return result;
     }
 }

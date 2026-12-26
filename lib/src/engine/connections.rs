@@ -88,11 +88,7 @@ impl ConnectionsMap {
 
     pub fn add_weight(&mut self, from: TokenId, to: TokenId, value: f32) {
         if let Some(map) = self.get_mut(&from) {
-            if let Some(weight) = map.get_mut_by_id(to) {
-                **weight += value;
-            } else {
-                map.push((to, Weight::from(value)));
-            }
+            map.add_weight(to, value);
         } else {
             let map: Vec<(TokenId, Weight)> = Vec::from_iter([(to, Weight::from(value))]);
 
@@ -113,7 +109,7 @@ impl ConnectionsMap {
         }
     }
 
-    pub fn apply_weights(&mut self, connections: &ConnectionsMap) {
+    pub fn apply_connections(&mut self, connections: &ConnectionsMap) {
         for (from, weights) in connections.iter() {
             for (to, weight) in weights.iter() {
                 self.add_weight(*from, *to, **weight);
@@ -124,19 +120,6 @@ impl ConnectionsMap {
     pub fn get_weights_from(&self, from: TokenId) -> Option<&WeightsMap> {
         if let Some(map) = self.get(&from) {
             return Some(map);
-        }
-        None
-    }
-
-    pub fn get_connections_from(&self, from: TokenId) -> Option<ConnectionsMap> {
-        if let Some(map) = self.get(&from) {
-            let mut result = ConnectionsMap::default();
-
-            for (to, weight) in map.iter() {
-                result.add_weight(from, *to, **weight);
-            }
-
-            return Some(result);
         }
         None
     }
@@ -159,5 +142,30 @@ impl ConnectionsMap {
             }
         }
         count
+    }
+}
+
+impl WeightsMap {
+    pub fn add_weight(&mut self, to: TokenId, value: f32) {
+        if let Some(weight) = self.get_mut_by_id(to) {
+            **weight += value;
+        } else {
+            self.push((to, Weight::from(value)));
+        }
+    }
+
+    pub fn apply_weights(&mut self, weights: &WeightsMap) {
+        for (to, weight) in weights.iter() {
+            self.add_weight(*to, **weight);
+        }
+    }
+    
+    pub fn contains_id(&self, id: TokenId) -> bool {
+        for (token_id, _) in self.iter() {
+            if *token_id == id {
+                return true;
+            }
+        }
+        return false;
     }
 }

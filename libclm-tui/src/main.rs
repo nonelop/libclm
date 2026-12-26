@@ -1,3 +1,4 @@
+use libclm::benchmark::predicting::predicting_benchmark;
 use libclm::codec::binary_codec::*;
 use libclm::data::model::TrainConfig;
 use libclm::data::*;
@@ -86,6 +87,64 @@ fn main() {
                 hello_message();
                 break;
             }
+        } else if option == "3" {
+            cls();
+            benchmarking_message();
+            loop {
+                println!();
+                let path_to_model = get_input("Path to model");
+
+                if path_to_model == "q" {
+                    break;
+                }
+
+                let try_model = load(&path_to_model);
+                let model = match try_model {
+                    Ok(model) => model,
+                    Err(e) => {
+                        println!("Error while reading file: {:?}", e);
+                        continue;
+                    }
+                };
+
+                let path_to_exam = get_input("Path to exam text");
+
+                let try_exam = fs::read_to_string(path_to_exam);
+                let exam = match try_exam {
+                    Ok(exam) => exam,
+                    Err(e) => {
+                        println!("Error while reading exam: {}", e);
+                        continue;
+                    }
+                };
+
+                let pb = ProgressBar::new_spinner().with_prefix("Benchmarking");
+                pb.set_style(
+                    ProgressStyle::with_template(" {prefix:.cyan} {spinner} [{elapsed_precise}]")
+                        .unwrap(),
+                );
+                pb.enable_steady_tick(Duration::from_millis(500));
+                
+                let result = predicting_benchmark(&exam, &model);
+                
+                pb.set_style(
+                    ProgressStyle::with_template("{prefix:.cyan} {spinner} [{elapsed_precise}] {msg:.green}")
+                    .unwrap(),
+                );
+                pb.finish_with_message("Successful");
+
+                println!();
+                println!("──────── Results ────────");
+                println!("│");
+                println!("├ Correctly : {}%", result.correct_percent());
+                println!("├ Top 1 weight: {}%", result.top_1_weights_percent());
+                println!("├ Top 5 weight: {}%", result.top_5_weights_percent());
+                println!();
+
+                let _ = get_input("Press Enter to back");
+                hello_message();
+                break;
+            }
         } else {
             println!("Unknown option");
         }
@@ -94,15 +153,18 @@ fn main() {
 
 fn threaded_train(text: &str, config: TrainConfig) -> Model {
     let pb = ProgressBar::new_spinner();
-    pb.set_style(ProgressStyle::with_template(" {prefix:.cyan} {spinner} [{elapsed_precise}] {msg}").unwrap());
-    
+    pb.set_style(
+        ProgressStyle::with_template(" {prefix:.cyan} {spinner} [{elapsed_precise}] {msg}")
+            .unwrap(),
+    );
+
     pb.set_draw_target(ProgressDrawTarget::stderr_with_hz(1));
     pb.set_prefix("Training");
     pb.enable_steady_tick(Duration::from_millis(500));
-    
+
     pb.set_message("Build vocabulary");
     let vocabulary = Vocabulary::from_text(text, config.tokens_count);
-    
+
     pb.set_message("Build stream");
     let stream = TokensStream::from_text(text, &vocabulary);
 
@@ -115,7 +177,7 @@ fn threaded_train(text: &str, config: TrainConfig) -> Model {
             map
         })
         .reduce(ConnectionsMap::default, |mut a, b| {
-            a.apply_weights(&b);
+            a.apply_connections(&b);
             a
         });
 
@@ -128,9 +190,12 @@ fn threaded_train(text: &str, config: TrainConfig) -> Model {
         .mut_metadata()
         .set_name(config.name.unwrap_or("Unnamed".to_string()));
 
-    pb.set_style(ProgressStyle::with_template("{spinner} {prefix} [{elapsed_precise}] {msg:.green}").unwrap());
+    pb.set_style(
+        ProgressStyle::with_template("{spinner} {prefix} [{elapsed_precise}] {msg:.green}")
+            .unwrap(),
+    );
     pb.finish_with_message("Successful");
-        
+
     model
 }
 
@@ -170,7 +235,7 @@ fn run_conversation(model: &Model) {
 fn get_input(prefix: &str) -> String {
     let mut input = String::new();
 
-    print!(" {prefix} > ");
+    print!(" {prefix}  > ");
     io::stdout().flush().unwrap();
 
     io::stdin()
@@ -192,6 +257,7 @@ fn hello_message() {
     println!("│");
     println!("├ 1. Run model");
     println!("├ 2. Train model");
+    println!("├ 3. Benchmark model");
     println!("│");
     println!("├ q. Quit");
     println!();
@@ -219,5 +285,11 @@ fn model_info(model: &Model) {
 }
 
 fn training_message() {
+    println!();
     println!("──────── Training ────────");
+}
+
+fn benchmarking_message() {
+    println!();
+    println!("──────── Benchmarking ────────");
 }
