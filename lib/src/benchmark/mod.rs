@@ -15,12 +15,12 @@ impl BenchmarkResult {
             self.correct_predictions += 1;
         }
     }
-    
+
     fn record_top_1_weight(&mut self) {
         self.predictions += 1;
         self.top_1_weights += 1;
     }
-    
+
     fn record_top_5_weight(&mut self) {
         self.predictions += 1;
         self.top_5_weights += 1;
@@ -29,11 +29,11 @@ impl BenchmarkResult {
     pub fn correct_percent(&self) -> f32 {
         (self.correct_predictions as f32 / self.predictions as f32) * 100.0
     }
-    
+
     pub fn top_1_weights_percent(&self) -> f32 {
         (self.top_1_weights as f32 / self.predictions as f32) * 100.0
     }
-    
+
     pub fn top_5_weights_percent(&self) -> f32 {
         (self.top_5_weights as f32 / self.predictions as f32) * 100.0
     }

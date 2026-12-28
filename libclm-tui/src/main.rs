@@ -27,7 +27,7 @@ fn main() {
             let path = get_input("Path to model");
             let model = load(&path);
 
-            let model = match model {
+            let mut model = match model {
                 Ok(model) => model,
                 Err(e) => {
                     println!("Error: {:?}", e);
@@ -37,7 +37,7 @@ fn main() {
 
             cls();
             model_info(&model);
-            run_conversation(&model);
+            run_conversation(&mut model);
 
             hello_message();
             continue;
@@ -99,7 +99,7 @@ fn main() {
                 }
 
                 let try_model = load(&path_to_model);
-                let model = match try_model {
+                let mut model = match try_model {
                     Ok(model) => model,
                     Err(e) => {
                         println!("Error while reading file: {:?}", e);
@@ -124,11 +124,13 @@ fn main() {
                         .unwrap(),
                 );
                 pb.enable_steady_tick(Duration::from_millis(500));
-                
-                let result = predicting_benchmark(&exam, &model);
-                
+
+                let result = predicting_benchmark(&exam, &mut model);
+
                 pb.set_style(
-                    ProgressStyle::with_template("{prefix:.cyan} {spinner} [{elapsed_precise}] {msg:.green}")
+                    ProgressStyle::with_template(
+                        "{prefix:.cyan} {spinner} [{elapsed_precise}] {msg:.green}",
+                    )
                     .unwrap(),
                 );
                 pb.finish_with_message("Successful");
@@ -165,19 +167,14 @@ fn threaded_train(text: &str, config: TrainConfig) -> Model {
     pb.set_message("Build vocabulary");
     let vocabulary = Vocabulary::from_text(text, config.tokens_count);
 
-    pb.set_message("Build stream");
-    let stream = TokensStream::from_text(text, &vocabulary);
+    let chars: Vec<char> = text.par_chars().collect();
 
     pb.set_message("Build connections");
-    let mut connections = stream
-        .par_windows(2)
-        .with_min_len(10_000)
-        .fold(ConnectionsMap::default, |mut map, pair| {
-            map.connect_pair((pair[0], pair[1]), &vocabulary);
-            map
-        })
-        .reduce(ConnectionsMap::default, |mut a, b| {
-            a.apply_connections(&b);
+    let mut connections = chars
+        .par_chunks(500)
+        .map(|chunk| ConnectionsMap::from_text(&chunk.iter().collect::<String>(), &vocabulary))
+        .reduce(ConnectionsMap::default, |mut a, map| {
+            a.apply_connections(&map);
             a
         });
 
@@ -199,7 +196,7 @@ fn threaded_train(text: &str, config: TrainConfig) -> Model {
     model
 }
 
-fn run_conversation(model: &Model) {
+fn run_conversation(model: &mut Model) {
     println!("/q to exit");
     let mut gen_stream = TokensStream::default();
 
@@ -217,9 +214,8 @@ fn run_conversation(model: &Model) {
         print!(" Model > ");
         io::stdout().flush().unwrap();
 
-        for _ in 0..=128 {
-            let id = model.predict_token(&gen_stream);
-
+        for _ in 0..=32 {
+            let id = model.process(&gen_stream);
             let token = model.vocabulary().get_token(id);
 
             print!("{}", token);

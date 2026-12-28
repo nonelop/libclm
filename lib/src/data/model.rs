@@ -1,3 +1,5 @@
+use crate::data::*;
+
 use super::ConnectionsMap;
 use super::Vocabulary;
 
@@ -16,6 +18,8 @@ pub struct Model {
     metadata: Metadata,
     vocabulary: Vocabulary,
     connections: ConnectionsMap,
+
+    prediction_stream: Vec<Option<(TokenId, Weight)>>,
 }
 
 pub struct TrainConfig {
@@ -39,6 +43,50 @@ impl Model {
         }
 
         model
+    }
+
+    pub fn push_predict(&mut self, predict: (TokenId, Weight, PredictPosition)) {
+        let (id, weight, pos) = predict;
+
+        if id != self.vocabulary().unknown_token_id() {
+            let predict_window = 10; // Prediction stream len is not bigger than it.
+
+            if *pos > self.prediction_stream.len() as u32 {
+                self.prediction_stream.resize((*pos as usize).max(1), None);
+            }
+
+            let idx = (*pos as usize).saturating_sub(1);
+
+            if let Some(None) = self.prediction_stream.get(idx) {
+                self.prediction_stream[(*pos as usize).saturating_sub(1)] = Some((id, weight));
+            } else if let Some(Some((_, tok_w))) = self.prediction_stream.get(idx) {
+                if weight > *tok_w {
+                    self.prediction_stream[(*pos as usize).saturating_sub(1)] = Some((id, weight));
+                }
+            }
+
+            if self.prediction_stream.len() > predict_window {
+                self.prediction_stream
+                    .drain(..self.prediction_stream.len() - predict_window);
+            }
+        }
+    }
+
+    pub fn predictions_len(&self) -> usize {
+        self.prediction_stream.len()
+    }
+
+    /// Return first element of prediction stream
+    pub fn take_current_prediction(&mut self) -> Option<TokenId> {
+        if !self.prediction_stream.is_empty() {
+            if let Some((id, _)) = self.prediction_stream.remove(0) {
+                Some(id)
+            } else {
+                None
+            }
+        } else {
+            None
+        }
     }
 
     pub fn metadata(&self) -> &Metadata {
