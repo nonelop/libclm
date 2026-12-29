@@ -46,16 +46,33 @@ fn main() {
             training_message();
             println!();
             loop {
-                let path_to_text = get_input("Path to text");
+                let input = get_input("Paths to texts (must be separated by spaces)");
+                let paths_to_texts: Vec<&str> = input.split(' ').collect();
+                
+                let mut total_text = String::new();
+                
+                let mut founded: Vec<String> = Vec::new();
 
-                let try_text = fs::read_to_string(path_to_text);
-                let text = match try_text {
-                    Ok(text) => text,
-                    Err(e) => {
-                        println!("Error while openning file: {e}");
-                        continue;
-                    }
+                for path_to_text in paths_to_texts {
+                    let try_text = fs::read_to_string(path_to_text);
+                    let text = match try_text {
+                        Ok(text) => text,
+                        Err(e) => {
+                            println!("Error while openning file: {e}");
+                            continue;
+                        }
+                    };
+                    total_text.push_str(&text);
+                    founded.push(path_to_text.to_string());
+                }
+                
+                let founded_str = if founded.len() > 4 {
+                    format!("{:?} + {} more", founded.iter().take(4).collect::<Vec<&String>>(), founded.len())
+                } else {
+                    format!("{:?}", founded)
                 };
+                
+                println!("Founded files: {}", founded_str);
 
                 let tokens_count_str = get_input("Tokens count");
                 let try_tokens_count = tokens_count_str.parse::<u32>();
@@ -70,7 +87,7 @@ fn main() {
                 let name = get_input("Model name");
 
                 let model = threaded_train(
-                    &text,
+                    &total_text,
                     model::TrainConfig {
                         tokens_count,
                         name: Some(name),
