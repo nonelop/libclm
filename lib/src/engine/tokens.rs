@@ -14,7 +14,7 @@ impl Token {
 impl TokensStream {
     pub fn from_text(text: &str, vocabulary: &Vocabulary) -> TokensStream {
         let mut result = TokensStream::default();
-        let max_token_size = vocabulary.max_token_size();
+        let max_token_size = vocabulary.cached_max_token_size();
         let chars: Vec<char> = text.chars().collect();
         let count = chars.len();
 
@@ -52,7 +52,7 @@ impl TokensStream {
         let mut result = TokensStream::default();
         let count = text.chars().count();
 
-        if required_len > vocabulary.max_token_size() {
+        if required_len > vocabulary.cached_max_token_size() {
             for _ in 0..count / required_len as usize {
                 result.push(vocabulary.unknown_token_id());
             }

@@ -213,8 +213,12 @@ fn run_conversation(model: &mut Model) {
 
         print!(" Model > ");
         io::stdout().flush().unwrap();
+        
+        let to_generate = 256;
+        
+        let now = std::time::SystemTime::now();
 
-        for _ in 0..=32 {
+        for _ in 0..=to_generate {
             let id = model.process(&gen_stream);
             let token = model.vocabulary().get_token(id);
 
@@ -223,6 +227,9 @@ fn run_conversation(model: &mut Model) {
 
             gen_stream.push(id);
         }
+        
+        let elapsed = now.elapsed().unwrap().as_secs_f32();
+        println!("\n\n[{} tokens in {} secs] {} t / s", to_generate, elapsed, to_generate as f32 / elapsed);
 
         println!()
     }

@@ -101,12 +101,16 @@ impl Model {
         &self.vocabulary
     }
 
+    pub fn mut_vocabulary(&mut self) -> &mut Vocabulary {
+        &mut self.vocabulary
+    }
+
     pub fn set_vocabulary(&mut self, vocabulary: Vocabulary) {
         self.vocabulary = vocabulary;
         self.metadata
             .set_tokens_count(self.vocabulary.tokens_count());
         self.metadata
-            .set_max_token_size(self.vocabulary.max_token_size());
+            .set_max_token_size(self.vocabulary.cached_max_token_size());
     }
 
     pub fn connections(&self) -> &ConnectionsMap {

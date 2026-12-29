@@ -12,7 +12,9 @@ pub struct ConnectionsMap(HashMap<TokenId, WeightsMap>);
 #[derive(Debug, Serialize, Deserialize, Default, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
 pub struct Weight(OrderedFloat<f32>);
 
-#[derive(Debug, Serialize, Deserialize, Default, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
+#[derive(
+    Debug, Serialize, Deserialize, Default, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Hash,
+)]
 pub struct PredictPosition(pub u32);
 
 #[derive(Debug, Serialize, Deserialize, Default, Eq, PartialEq, Clone)]

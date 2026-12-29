@@ -4,7 +4,7 @@ impl ConnectionsMap {
     pub fn from_text(text: &str, vocabulary: &Vocabulary) -> Self {
         let mut result = ConnectionsMap::default();
 
-        let max_size = vocabulary.max_token_size();
+        let max_size = vocabulary.cached_max_token_size();
 
         if max_size == 0 {
             return result;
@@ -54,7 +54,7 @@ impl ConnectionsMap {
         pos: PredictPosition,
         vocabulary: &Vocabulary,
     ) {
-        let max_token_size = vocabulary.max_token_size() as usize;
+        let max_token_size = vocabulary.cached_max_token_size() as usize;
 
         let left_chars: Vec<char> = left.chars().collect();
         let right_chars: Vec<char> = right.chars().collect();

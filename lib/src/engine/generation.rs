@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use crate::data::*;
 
 use rand::RngExt;
@@ -14,36 +16,56 @@ impl Model {
         }
     }
 
-    pub fn prediction_weights_map(&self, stream: &TokensStream) -> WeightsMap {
+    pub fn prediction_weights_map(
+        &self,
+        stream: &TokensStream,
+        pos: Option<PredictPosition>,
+    ) -> WeightsMap {
         let unknown_token = self.vocabulary().unknown_token_id();
+        let default_map = WeightsMap::default();
 
         let last = stream.last().unwrap_or(&unknown_token);
-        let context: Vec<&TokenId> = stream[stream.len().saturating_sub(4)..].iter().collect();
+        let last_map = self
+            .connections()
+            .get_weights_from(*last)
+            .unwrap_or(&default_map);
+
+        if last_map.is_empty() {
+            return default_map;
+        }
+
+        let mut allowed: HashSet<(TokenId, PredictPosition)> =
+            HashSet::with_capacity(last_map.len());
+        for (id, _, position) in last_map.iter() {
+            if pos.is_none() || pos == Some(*position) {
+                allowed.insert((*id, *position));
+            }
+        }
+
+        if allowed.is_empty() {
+            return default_map;
+        }
+
+        let context: &[TokenId] = &stream[stream.len().saturating_sub(4)..];
 
         let mut context_map = WeightsMap::default();
 
         for (i, t) in context.iter().enumerate() {
-            if let Some(map) = self.connections().get_weights_from(**t) {
-                let diff = context.len() - i;
+            if let Some(map) = self.connections().get_weights_from(*t) {
+                let offset = context.len() - i;
+
                 for (id, weight, pos) in map.iter() {
-                    if **pos as usize >= diff {
-                        context_map.add_weight(
-                            *id,
-                            PredictPosition((**pos as usize - diff) as u32),
-                            **weight,
-                        );
+                    if **pos as usize <= offset {
+                        continue;
+                    }
+
+                    let shifted = PredictPosition((**pos as usize - offset) as u32);
+                    if allowed.contains(&(*id, shifted)) {
+                        context_map.add_weight(*id, shifted, **weight);
                     }
                 }
             }
         }
-
-        context_map.retain(|(id, _, pos)| {
-            self.connections()
-                .get_weights_from(*last)
-                .unwrap_or(&WeightsMap::default())
-                .contains_id(*id, *pos)
-        });
-
         context_map
     }
 
@@ -55,11 +77,7 @@ impl Model {
         let mut rng = rand::rng();
         let unknown_token = self.vocabulary().unknown_token_id();
 
-        let mut prediction_map = self.prediction_weights_map(stream);
-
-        if pos.is_some() {
-            prediction_map.retain(|(_, _, position)| *position == pos.unwrap());
-        }
+        let mut prediction_map = self.prediction_weights_map(stream, pos);
 
         if prediction_map.is_empty() {
             return (unknown_token, Weight::from(0.0), PredictPosition(1));

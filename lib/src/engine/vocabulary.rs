@@ -7,6 +7,10 @@ impl Vocabulary {
         let mut total_n: u32 = 0;
 
         for len in 1..=2048 {
+            if len > chars.len() {
+                break;
+            }
+
             for token in chars.windows(len) {
                 if total_n >= required_number {
                     return result;
@@ -22,42 +26,26 @@ impl Vocabulary {
     }
 
     pub fn add_token(&mut self, token: Token) -> Option<TokenId> {
-        let tokens_count = self.values().count();
-
         if let Some(id) = self.get(&token) {
             return Some(*id);
-        } else {
-            self.append(token, TokenId(tokens_count as u32 + 1));
-            return None;
         }
-    }
-
-    pub fn max_token_size(&self) -> u32 {
-        let mut result: u32 = 0;
-
-        for (token, _) in self.iter() {
-            if let Token::Unit(unit) = token {
-                let count = unit.chars().count();
-
-                if count as u32 > result {
-                    result = count as u32
-                }
-            }
-        }
-        result
+        self.append(token, TokenId(self.tokens_count() + 1));
+        None
     }
 
     pub fn tokens_count(&self) -> u32 {
-        self.values().count() as u32
+        self.len() as u32
     }
 
     pub fn get_token(&self, id: TokenId) -> &Token {
-        for (token, token_id) in self.iter() {
-            if *token_id == id {
-                return token;
-            }
+        if id == self.eof_token_id() {
+            return &Token::EOF;
         }
-        &Token::Unk
+        
+        (*id as usize)
+            .checked_sub(1)
+            .and_then(|i| self.id_to_token().get(i))
+            .unwrap_or(&Token::Unk)
     }
 
     pub fn get_id(&self, token: &Token) -> TokenId {
