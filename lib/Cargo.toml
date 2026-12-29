@@ -1,9 +1,9 @@
 [package]
 name = "libclm"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "Library for working with Chain Language Models"
-license = "AGPLv3"
+license = "AGPL-3.0-only"
 repository = "https://github.com/nonelop/libclm"
 
 [dependencies]
