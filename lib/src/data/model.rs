@@ -5,7 +5,7 @@ use super::Vocabulary;
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Serialize, Deserialize, Default, Eq, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, Default, Eq, PartialEq, Clone)]
 pub struct Metadata {
     tokens_count: u32,
     max_token_size: u32,
@@ -13,7 +13,7 @@ pub struct Metadata {
     model_name: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize, Default, Eq, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, Default, Eq, PartialEq, Clone)]
 pub struct Model {
     metadata: Metadata,
     vocabulary: Vocabulary,

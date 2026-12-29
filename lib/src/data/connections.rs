@@ -6,7 +6,7 @@ use super::TokenId;
 use ordered_float::OrderedFloat;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Serialize, Deserialize, Default, Eq, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, Default, Eq, PartialEq, Clone)]
 pub struct ConnectionsMap(HashMap<TokenId, WeightsMap>);
 
 #[derive(Debug, Serialize, Deserialize, Default, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
@@ -15,7 +15,7 @@ pub struct Weight(OrderedFloat<f32>);
 #[derive(Debug, Serialize, Deserialize, Default, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
 pub struct PredictPosition(pub u32);
 
-#[derive(Debug, Serialize, Deserialize, Default, Eq, PartialEq)]
+#[derive(Debug, Serialize, Deserialize, Default, Eq, PartialEq, Clone)]
 pub struct WeightsMap(Vec<(TokenId, Weight, PredictPosition)>);
 
 impl WeightsMap {
