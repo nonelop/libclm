@@ -10,4 +10,5 @@ repository = "https://github.com/nonelop/libclm"
 ordered-float = { version = "5.5.1", features = ["serde"] }
 postcard = { version = "1.2.0", features = ["alloc"] }
 rand = "0.10.5"
+rayon = "1.12.0"
 serde = { version = "1.0.229", features = ["derive"] }

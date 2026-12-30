@@ -48,9 +48,9 @@ fn main() {
             loop {
                 let input = get_input("Paths to texts (must be separated by spaces)");
                 let paths_to_texts: Vec<&str> = input.split(' ').collect();
-                
+
                 let mut total_text = String::new();
-                
+
                 let mut founded: Vec<String> = Vec::new();
 
                 for path_to_text in paths_to_texts {
@@ -65,13 +65,17 @@ fn main() {
                     total_text.push_str(&text);
                     founded.push(path_to_text.to_string());
                 }
-                
+
                 let founded_str = if founded.len() > 4 {
-                    format!("{:?} + {} more", founded.iter().take(4).collect::<Vec<&String>>(), founded.len())
+                    format!(
+                        "{:?} + {} more",
+                        founded.iter().take(4).collect::<Vec<&String>>(),
+                        founded.len()
+                    )
                 } else {
                     format!("{:?}", founded)
                 };
-                
+
                 println!("Founded files: {}", founded_str);
 
                 let tokens_count_str = get_input("Tokens count");
@@ -230,9 +234,9 @@ fn run_conversation(model: &mut Model) {
 
         print!(" Model > ");
         io::stdout().flush().unwrap();
-        
+
         let to_generate = 256;
-        
+
         let now = std::time::SystemTime::now();
 
         for _ in 0..=to_generate {
@@ -244,9 +248,14 @@ fn run_conversation(model: &mut Model) {
 
             gen_stream.push(id);
         }
-        
+
         let elapsed = now.elapsed().unwrap().as_secs_f32();
-        println!("\n\n[{} tokens in {} secs] {} t / s", to_generate, elapsed, to_generate as f32 / elapsed);
+        println!(
+            "\n\n[{} tokens in {} secs] {} t / s",
+            to_generate,
+            elapsed,
+            to_generate as f32 / elapsed
+        );
 
         println!()
     }

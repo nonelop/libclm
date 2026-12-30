@@ -17,7 +17,7 @@ impl Vocabulary {
         if let Some(id) = self.get(&token) {
             return Some(*id);
         }
-        
+
         if let Token::Unit(unit) = &token {
             let len = unit.chars().count() as u32;
             if len > self.max_token_size {

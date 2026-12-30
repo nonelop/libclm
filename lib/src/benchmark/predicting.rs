@@ -15,9 +15,9 @@ pub fn predicting_benchmark(exam_text: &str, model: &mut Model) -> BenchmarkResu
             result.record_prediction(prediction == *reference);
 
             let mut weights = model.prediction_weights_map(&gen_stream, None);
-            weights.sort_to_less();
+            let sorted = weights.sorted_to_less();
             let mut i = 0;
-            for (token_id, _, _) in weights.iter().take(5) {
+            for ((token_id, _), _) in sorted.iter().take(5) {
                 if *token_id == *reference {
                     if i == 0 {
                         result.record_top_1_weight();

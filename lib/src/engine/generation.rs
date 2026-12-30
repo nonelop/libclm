@@ -36,7 +36,7 @@ impl Model {
 
         let mut allowed: HashSet<(TokenId, PredictPosition)> =
             HashSet::with_capacity(last_map.len());
-        for (id, _, position) in last_map.iter() {
+        for (id, position) in last_map.keys() {
             if pos.is_none() || pos == Some(*position) {
                 allowed.insert((*id, *position));
             }
@@ -54,7 +54,7 @@ impl Model {
             if let Some(map) = self.connections().get_weights_from(*t) {
                 let offset = context.len() - i;
 
-                for (id, weight, pos) in map.iter() {
+                for ((id, pos), weight) in map.iter() {
                     if **pos as usize <= offset {
                         continue;
                     }
@@ -86,7 +86,7 @@ impl Model {
         prediction_map.normalize_weights();
 
         let mut target = rng.random_range(0.0..prediction_map.weights_sum());
-        for (id, weight, predict_pos) in prediction_map.iter() {
+        for ((id, predict_pos), weight) in prediction_map.iter() {
             target -= **weight;
             if target <= 0.0 {
                 return (*id, *weight, *predict_pos);

@@ -19,17 +19,33 @@ impl TokensStream {
         let count = chars.len();
 
         let mut index: usize = 0;
+        
+        let eof_token: Vec<char> = "<|eos|>".chars().collect();
+        let eof_len = eof_token.len();
 
         while index < count {
-            let max_offset = (count - index).min(max_token_size as usize);
+            if chars[index..(index + eof_len).min(count)] == eof_token {
+                result.push(vocabulary.eof_token_id());
+                index += eof_len;
+                continue;
+            }
+            
+            let mut max_offset = (count - index).min(max_token_size as usize);
+            
+            if let Some(pos) = chars[index..index + max_offset].iter().position(|&c| c == '<') {
+                if pos > 0 {
+                    max_offset = pos;
+                }
+            }
+            
             for offset in (1..=max_offset).rev() {
-                let token_index = index + offset;
+                let token_end = index + offset;
 
-                let token: String = chars[index..token_index].iter().collect();
+                let token: String = chars[index..token_end].iter().collect();
 
                 if let Some(id) = vocabulary.get(&Token::Unit(token)) {
                     result.push(*id);
-                    index = token_index;
+                    index = token_end;
                     break;
                 }
 

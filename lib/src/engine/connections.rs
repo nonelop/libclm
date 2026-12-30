@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::data::*;
 
 impl ConnectionsMap {
@@ -77,10 +79,10 @@ impl ConnectionsMap {
                 }
 
                 self.add_weight(
-                    vocabulary.get_id(&left_token),
-                    vocabulary.get_id(&right_token),
+                    left_id,
+                    right_id,
                     pos,
-                    (j as f32 / 4.0).min(0.65),
+                    (j as f32 / 4.0).min(0.75),
                 );
             }
         }
@@ -90,8 +92,8 @@ impl ConnectionsMap {
         if let Some(map) = self.get_mut(&from) {
             map.add_weight(to, pos, value);
         } else {
-            let map: Vec<(TokenId, Weight, PredictPosition)> =
-                Vec::from_iter([(to, Weight::from(value), pos)]);
+            let map: HashMap<(TokenId, PredictPosition), Weight> =
+                HashMap::from_iter([((to, pos), Weight::from(value))]);
 
             self.insert(from, WeightsMap::from(map));
         }
@@ -106,7 +108,7 @@ impl ConnectionsMap {
 
     pub fn apply_connections(&mut self, connections: &ConnectionsMap) {
         for (from, weights) in connections.iter() {
-            for (to, weight, pos) in weights.iter() {
+            for ((to, pos), weight) in weights.iter() {
                 self.add_weight(*from, *to, *pos, **weight);
             }
         }
@@ -143,7 +145,7 @@ impl ConnectionsMap {
         let mut max = 0;
 
         for (_, map) in self.iter() {
-            for (_, _, pos) in map.iter() {
+            for ((_, pos), _) in map.iter() {
                 if **pos >= max {
                     max = **pos;
                 }
@@ -158,44 +160,43 @@ impl WeightsMap {
         if let Some(weight) = self.get_mut_by_id(to, pos) {
             **weight += value;
         } else {
-            self.push((to, Weight::from(value), pos));
+            self.insert((to, pos), Weight::from(value));
         }
     }
 
     pub fn apply_weights(&mut self, weights: &WeightsMap) {
-        for (to, weight, pos) in weights.iter() {
+        for ((to, pos), weight) in weights.iter() {
             self.add_weight(*to, *pos, **weight);
         }
     }
 
     pub fn normalize_weights(&mut self) {
-        let sum: f32 = self.iter().map(|(_, w, _)| **w).sum();
-
+        let sum = self.weights_sum();
+        
         if sum != 0.0 {
-            for (_, weight, _) in self.iter_mut() {
+            for weight in self.values_mut() {
                 **weight = **weight / sum;
             }
         }
     }
 
     pub fn contains_id(&self, id: TokenId, pos: PredictPosition) -> bool {
-        for (token_id, _, position) in self.iter() {
-            if *token_id == id && *position == pos {
-                return true;
-            }
-        }
-        false
+        self.contains_key(&(id, pos))
     }
 
     /// Sort weights from more to less
-    pub fn sort_to_less(&mut self) {
-        self.sort_by(|(_, l_weight, _), (_, r_weight, _)| r_weight.cmp(l_weight));
+    pub fn sorted_to_less(&mut self) -> Vec<(&(TokenId, PredictPosition), &Weight)> {
+        let mut vec = Vec::from_iter(self.iter());
+        
+        vec.sort_by(|((_, _,), l_weight), ((_, _), r_weight)| r_weight.cmp(l_weight));
+        
+        vec
     }
 
     pub fn max_predict_position(&self) -> u32 {
         let mut max = 0;
 
-        for (_, _, pos) in self.iter() {
+        for (_, pos) in self.keys() {
             if **pos >= max {
                 max = **pos;
             }
@@ -204,6 +205,6 @@ impl WeightsMap {
     }
 
     pub fn weights_sum(&self) -> f32 {
-        self.iter().map(|(_, w, _)| **w).sum()
+        self.values().map(|w| **w).sum()
     }
 }
