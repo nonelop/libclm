@@ -4,8 +4,11 @@ use std::ops::{Deref, DerefMut};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Hash, Eq, PartialEq, Serialize, Deserialize)]
+pub struct TokenBytes(Vec<u8>);
+
+#[derive(Debug, Clone, Hash, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Token {
-    Unit(String),
+    Unit(TokenBytes),
     EOF,
     Unk,
 }
@@ -38,10 +41,24 @@ impl DerefMut for TokensStream {
     }
 }
 
+impl Deref for TokenBytes {
+    type Target = Vec<u8>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl From<Vec<u8>> for TokenBytes {
+    fn from(value: Vec<u8>) -> Self {
+        Self(value)
+    }
+}
+
 impl Display for Token {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Token::Unit(unit) => write!(f, "{unit}"),
+            Token::Unit(unit) => write!(f, "{}", String::from_utf8_lossy(unit)),
             Token::EOF => write!(f, "\n\n"),
             Token::Unk => write!(f, "<unk>"),
         }

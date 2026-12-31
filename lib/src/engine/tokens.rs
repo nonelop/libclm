@@ -1,8 +1,8 @@
-use crate::data::{Token, TokensStream, Vocabulary};
+use crate::data::{Token, TokenBytes, TokensStream, Vocabulary};
 
 impl Token {
     pub fn from_str(v: &str, vocabulary: &Vocabulary) -> Self {
-        let token = Token::Unit(v.to_string());
+        let token = Token::Unit(TokenBytes::from(Vec::from(v.as_bytes())));
 
         if vocabulary.get_id(&token) == vocabulary.unknown_token_id() {
             return Token::Unk;
@@ -15,35 +15,41 @@ impl TokensStream {
     pub fn from_text(text: &str, vocabulary: &Vocabulary) -> TokensStream {
         let mut result = TokensStream::default();
         let max_token_size = vocabulary.cached_max_token_size();
-        let chars: Vec<char> = text.chars().collect();
-        let count = chars.len();
+
+        let bytes = text.as_bytes();
+        let count = text.len();
 
         let mut index: usize = 0;
-        
-        let eof_token: Vec<char> = "<|eos|>".chars().collect();
-        let eof_len = eof_token.len();
+
+        // let eof_token = "<|eos|>".as_bytes();
+        // let eof_len = eof_token.len();
 
         while index < count {
-            if chars[index..(index + eof_len).min(count)] == eof_token {
-                result.push(vocabulary.eof_token_id());
-                index += eof_len;
-                continue;
-            }
-            
-            let mut max_offset = (count - index).min(max_token_size as usize);
-            
-            if let Some(pos) = chars[index..index + max_offset].iter().position(|&c| c == '<') {
-                if pos > 0 {
-                    max_offset = pos;
-                }
-            }
-            
+            // if bytes[index..(index + eof_len).min(count)] == *eof_token {
+            //     result.push(vocabulary.eof_token_id());
+            //     index += eof_len;
+            //     continue;
+            // }
+
+            let max_offset = (count - index).min(max_token_size as usize);
+
+            // if let Some(pos) = bytes[index..index + max_offset]
+            //     .iter()
+            //     .position(|&c| c == b'<')
+            // {
+            //     if pos > 0 {
+            //         max_offset = pos;
+            //     }
+            // }
+
+            let fault_index: usize = text[index..].chars().next().map_or(1, |c| c.len_utf8());
+
             for offset in (1..=max_offset).rev() {
                 let token_end = index + offset;
 
-                let token: String = chars[index..token_end].iter().collect();
-
-                if let Some(id) = vocabulary.get(&Token::Unit(token)) {
+                if let Some(id) = vocabulary.get(&Token::Unit(TokenBytes::from_bytes(
+                    &bytes[index..token_end],
+                ))) {
                     result.push(*id);
                     index = token_end;
                     break;
@@ -51,50 +57,20 @@ impl TokensStream {
 
                 if offset == 1 {
                     result.push(vocabulary.unknown_token_id());
-                    index += 1;
+                    index += fault_index;
                 }
             }
         }
         result
     }
+}
 
-    /// Return TokensStream where tokens have required len.
-    /// If required len > chars count, returned value is equal to TokensStream::from_text(text, vocabulary);
-    pub fn from_text_with_len(
-        text: &str,
-        required_len: u32,
-        vocabulary: &Vocabulary,
-    ) -> TokensStream {
-        let mut result = TokensStream::default();
-        let count = text.chars().count();
+impl TokenBytes {
+    pub fn from_chars(chars: &[char]) -> Self {
+        TokenBytes::from(chars.iter().collect::<String>().into_bytes())
+    }
 
-        if required_len > vocabulary.cached_max_token_size() {
-            for _ in 0..count / required_len as usize {
-                result.push(vocabulary.unknown_token_id());
-            }
-            return result;
-        }
-
-        if required_len > count as u32 {
-            result = TokensStream::from_text(text, vocabulary);
-            return result;
-        }
-
-        let chars: Vec<char> = text.chars().collect();
-
-        let unknown_token = vocabulary.unknown_token_id();
-
-        let mut i = 0;
-        while i < count {
-            let offset = (i + required_len as usize).min(count);
-
-            let unit: String = chars[i..offset].iter().collect();
-
-            let token = vocabulary.get(&Token::Unit(unit)).unwrap_or(&unknown_token);
-
-            result.push(*token);
-            i += required_len as usize;
-        }
-        result
+    pub fn from_bytes(bytes: &[u8]) -> Self {
+        TokenBytes::from(Vec::from(bytes))
     }
 }

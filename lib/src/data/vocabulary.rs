@@ -19,7 +19,7 @@ impl Vocabulary {
         }
 
         if let Token::Unit(unit) = &token {
-            let len = unit.chars().count() as u32;
+            let len = unit.len() as u32;
             if len > self.max_token_size {
                 self.max_token_size = len;
             }

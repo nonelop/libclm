@@ -1,20 +1,18 @@
 use std::collections::HashSet;
 
-use crate::data::{Token, TokenId, Vocabulary};
+use crate::data::*;
 
 impl Vocabulary {
     pub fn from_text(text: &str, required_number: u32) -> Self {
         let mut result = Self::default();
         let mut total_n: u32 = 0;
-        
+
         let text = &clear_from_eofs(text, "<|eos|>");
         let chars: Vec<char> = text.chars().collect();
-        
+
         let mut added: HashSet<&[char]> = HashSet::new();
 
         for len in 1..=16 {
-            let started = std::time::SystemTime::now();
-            
             if len > chars.len() {
                 break;
             }
@@ -25,12 +23,11 @@ impl Vocabulary {
                 }
 
                 if added.insert(token) {
-                    if let None = result.add_token(Token::Unit(token.iter().collect())) {
+                    if let None = result.add_token(Token::Unit(TokenBytes::from_chars(token))) {
                         total_n += 1;
                     }
                 }
             }
-            eprintln!("len={len} unique={} total={total_n} time={:?}", added.len(), started.elapsed().unwrap().as_millis());
             added.clear();
         }
 
@@ -62,6 +59,12 @@ impl Vocabulary {
 
     pub fn get_id(&self, token: &Token) -> TokenId {
         *self.get(token).unwrap_or(&self.unknown_token_id())
+    }
+
+    pub fn get_id_by_bytes(&self, bytes: TokenBytes) -> TokenId {
+        *self
+            .get(&Token::Unit(bytes))
+            .unwrap_or(&self.unknown_token_id())
     }
 
     pub const fn eof_token_id(&self) -> TokenId {

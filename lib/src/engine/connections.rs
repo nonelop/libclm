@@ -18,82 +18,64 @@ impl ConnectionsMap {
 
         let stream = TokensStream::from_text(text, vocabulary);
 
-        let context_chunk_size = 10;
-
-        for chunk in stream.chunks(context_chunk_size) {
-            for i in 0..chunk.len() {
-                for j in i + 1..chunk.len() {
-                    result.connect_pair(
-                        (chunk[i], chunk[j]),
-                        PredictPosition((j - i) as u32),
-                        vocabulary,
-                    );
-                }
-            }
+        for pair in stream.windows(2) {
+            result.connect_pair((pair[0], pair[1]), vocabulary);
         }
         result
     }
 
-    pub fn connect_pair(
-        &mut self,
-        pair: (TokenId, TokenId),
-        pos: PredictPosition,
-        vocabulary: &Vocabulary,
-    ) {
+    pub(crate) fn connect_pair(&mut self, pair: (TokenId, TokenId), vocabulary: &Vocabulary) {
         if let (Token::Unit(left), Token::Unit(right)) =
             (vocabulary.get_token(pair.0), vocabulary.get_token(pair.1))
         {
-            self.cross_connect(left, right, pos, vocabulary);
+            self.cross_connect(left, right, vocabulary);
         }
     }
 
-    /// Return Self with crossed connections of a and b.
-    /// e.g. A = "Cat", B = "Dog". Returned conns is Cat -> Dog, at->Dog, t->Dog and etc
-    pub fn cross_connect(
+    // cross-connects bytes.
+    // e.g. A = "Cat", B = "Dog". Returned conns is Cat -> Dog, at->Dog, at->Do and etc
+    pub(crate) fn cross_connect(
         &mut self,
-        left: &str,
-        right: &str,
-        pos: PredictPosition,
+        left: &TokenBytes,
+        right: &TokenBytes,
         vocabulary: &Vocabulary,
     ) {
-        let max_token_size = vocabulary.cached_max_token_size() as usize;
+        let left_idcs: Vec<usize> = str::from_utf8(left)
+            .expect("UTF-8 Parsing error in left token bytes")
+            .char_indices()
+            .map(|(i, _)| i)
+            .collect();
 
-        let left_chars: Vec<char> = left.chars().collect();
-        let right_chars: Vec<char> = right.chars().collect();
+        let right_idcs: Vec<usize> = str::from_utf8(right)
+            .expect("UTF-8 Parsing error in right token bytes")
+            .char_indices()
+            .map(|(i, c)| i + c.len_utf8())
+            .collect();
 
-        for i in 1..=max_token_size.min(left_chars.len()) {
-            let left_string: String = left_chars[left_chars.len() - i..].iter().collect();
-            let left_token = Token::from_str(&left_string, vocabulary);
+        for l in &left_idcs {
+            let l_id = vocabulary.get_id_by_bytes(TokenBytes::from(Vec::from(&left[*l..])));
 
-            for j in 1..=max_token_size.min(right_chars.len()) {
-                let right_string: String = right_chars[..j].iter().collect();
-                let right_token = Token::from_str(&right_string, vocabulary);
+            if l_id == vocabulary.unknown_token_id() {
+                continue;
+            }
 
-                let left_id = vocabulary.get_id(&left_token);
-                let right_id = vocabulary.get_id(&right_token);
+            for r in &right_idcs {
+                let r_id = vocabulary.get_id_by_bytes(TokenBytes::from(Vec::from(&right[..*r])));
 
-                if left_id == vocabulary.unknown_token_id()
-                    || right_id == vocabulary.unknown_token_id()
-                {
+                if r_id == vocabulary.unknown_token_id() {
                     continue;
                 }
 
-                self.add_weight(
-                    left_id,
-                    right_id,
-                    pos,
-                    (j as f32 / 4.0).min(0.75),
-                );
+                self.add_weight(l_id, r_id, *r as f32 / right.len() as f32);
             }
         }
     }
 
-    pub fn add_weight(&mut self, from: TokenId, to: TokenId, pos: PredictPosition, value: f32) {
+    pub fn add_weight(&mut self, from: TokenId, to: TokenId, value: f32) {
         if let Some(map) = self.get_mut(&from) {
-            map.add_weight(to, pos, value);
+            map.add_weight(to, value);
         } else {
-            let map: HashMap<(TokenId, PredictPosition), Weight> =
-                HashMap::from_iter([((to, pos), Weight::from(value))]);
+            let map: HashMap<TokenId, Weight> = HashMap::from_iter([(to, Weight::from(value))]);
 
             self.insert(from, WeightsMap::from(map));
         }
@@ -108,26 +90,19 @@ impl ConnectionsMap {
 
     pub fn apply_connections(&mut self, connections: &ConnectionsMap) {
         for (from, weights) in connections.iter() {
-            for ((to, pos), weight) in weights.iter() {
-                self.add_weight(*from, *to, *pos, **weight);
+            for (to, weight) in weights.iter() {
+                self.add_weight(*from, *to, **weight);
             }
         }
     }
 
     pub fn get_weights_from(&self, from: TokenId) -> Option<&WeightsMap> {
-        if let Some(map) = self.get(&from) {
-            return Some(map);
-        }
-        None
+        self.get(&from)
     }
 
-    pub fn get_weight(&self, from: TokenId, to: TokenId, pos: PredictPosition) -> Option<&Weight> {
-        if let Some(map) = self.get_weights_from(from) {
-            if let Some(weight) = map.get_by_id(to, pos) {
-                return Some(weight);
-            }
-        }
-        None
+    pub fn get_weight(&self, from: TokenId, to: TokenId) -> Option<&Weight> {
+        let map = self.get_weights_from(from)?;
+        map.get_by_id(to)
     }
 
     pub fn connections_count(&self) -> u32 {
@@ -140,39 +115,26 @@ impl ConnectionsMap {
         }
         count
     }
-
-    pub fn max_predict_position(&self) -> u32 {
-        let mut max = 0;
-
-        for (_, map) in self.iter() {
-            for ((_, pos), _) in map.iter() {
-                if **pos >= max {
-                    max = **pos;
-                }
-            }
-        }
-        max
-    }
 }
 
 impl WeightsMap {
-    pub fn add_weight(&mut self, to: TokenId, pos: PredictPosition, value: f32) {
-        if let Some(weight) = self.get_mut_by_id(to, pos) {
+    pub fn add_weight(&mut self, to: TokenId, value: f32) {
+        if let Some(weight) = self.get_mut_by_id(to) {
             **weight += value;
         } else {
-            self.insert((to, pos), Weight::from(value));
+            self.insert(to, Weight::from(value));
         }
     }
 
     pub fn apply_weights(&mut self, weights: &WeightsMap) {
-        for ((to, pos), weight) in weights.iter() {
-            self.add_weight(*to, *pos, **weight);
+        for (to, weight) in weights.iter() {
+            self.add_weight(*to, **weight);
         }
     }
 
     pub fn normalize_weights(&mut self) {
         let sum = self.weights_sum();
-        
+
         if sum != 0.0 {
             for weight in self.values_mut() {
                 **weight = **weight / sum;
@@ -180,28 +142,17 @@ impl WeightsMap {
         }
     }
 
-    pub fn contains_id(&self, id: TokenId, pos: PredictPosition) -> bool {
-        self.contains_key(&(id, pos))
+    pub fn contains_id(&self, id: TokenId) -> bool {
+        self.contains_key(&id)
     }
 
     /// Sort weights from more to less
-    pub fn sorted_to_less(&mut self) -> Vec<(&(TokenId, PredictPosition), &Weight)> {
+    pub fn sorted_to_less(&mut self) -> Vec<(&TokenId, &Weight)> {
         let mut vec = Vec::from_iter(self.iter());
-        
-        vec.sort_by(|((_, _,), l_weight), ((_, _), r_weight)| r_weight.cmp(l_weight));
-        
+
+        vec.sort_by(|(_, l_weight), (_, r_weight)| r_weight.cmp(l_weight));
+
         vec
-    }
-
-    pub fn max_predict_position(&self) -> u32 {
-        let mut max = 0;
-
-        for (_, pos) in self.keys() {
-            if **pos >= max {
-                max = **pos;
-            }
-        }
-        max
     }
 
     pub fn weights_sum(&self) -> f32 {

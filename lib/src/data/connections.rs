@@ -12,21 +12,16 @@ pub struct ConnectionsMap(HashMap<TokenId, WeightsMap>);
 #[derive(Debug, Serialize, Deserialize, Default, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
 pub struct Weight(OrderedFloat<f32>);
 
-#[derive(
-    Debug, Serialize, Deserialize, Default, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Hash,
-)]
-pub struct PredictPosition(pub u32);
-
 #[derive(Debug, Serialize, Deserialize, Default, Eq, PartialEq, Clone)]
-pub struct WeightsMap(HashMap<(TokenId, PredictPosition), Weight>);
+pub struct WeightsMap(HashMap<TokenId, Weight>);
 
 impl WeightsMap {
-    pub fn get_by_id(&self, id: TokenId, pos: PredictPosition) -> Option<&Weight> {
-        self.get(&(id, pos))
+    pub fn get_by_id(&self, id: TokenId) -> Option<&Weight> {
+        self.get(&id)
     }
 
-    pub fn get_mut_by_id(&mut self, id: TokenId, pos: PredictPosition) -> Option<&mut Weight> {
-        self.get_mut(&(id, pos))
+    pub fn get_mut_by_id(&mut self, id: TokenId) -> Option<&mut Weight> {
+        self.get_mut(&id)
     }
 }
 
@@ -58,22 +53,8 @@ impl DerefMut for Weight {
     }
 }
 
-impl Deref for PredictPosition {
-    type Target = u32;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl DerefMut for PredictPosition {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
-    }
-}
-
 impl Deref for WeightsMap {
-    type Target = HashMap<(TokenId, PredictPosition), Weight>;
+    type Target = HashMap<TokenId, Weight>;
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -92,8 +73,8 @@ impl From<f32> for Weight {
     }
 }
 
-impl From<HashMap<(TokenId, PredictPosition), Weight>> for WeightsMap {
-    fn from(value: HashMap<(TokenId, PredictPosition), Weight>) -> Self {
+impl From<HashMap<TokenId, Weight>> for WeightsMap {
+    fn from(value: HashMap<TokenId, Weight>) -> Self {
         Self(value)
     }
 }
