@@ -28,7 +28,7 @@ impl Model {
         for (i, t) in context.iter().rev().enumerate() {
             if let Some(map) = self.connections().get_weights_from(*t) {
                 for (id, weight) in map.iter() {
-                    context_map.add_weight(*id, **weight / i.min(1) as f32);
+                    context_map.add_weight(*id, **weight / i.max(1) as f32);
                 }
             }
         }

@@ -1,54 +1,80 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use crate::data::*;
 
 impl Vocabulary {
-    pub fn from_text(text: &str, required_number: u32) -> Self {
+    pub fn from_text(text: &str, required_number: usize) -> Self {
         let mut result = Self::default();
-        let mut total_n: u32 = 0;
 
-        let text = &clear_from_eofs(text, "<|eos|>");
-        let chars: Vec<char> = text.chars().collect();
+        for c in text.chars() {
+            eprintln!("{:?}", result.append(Token::Unit(c.to_string())));
+            eprintln!("{c}")
+        }
 
-        let mut added: HashSet<&[char]> = HashSet::new();
+        let mut stream = TokensStream::from_text(text, &result);
 
-        for len in 1..=16 {
-            if len > chars.len() {
-                break;
-            }
+        let mut total = 0;
 
-            for token in chars.windows(len) {
-                if total_n >= required_number {
+        let mut frequency: HashMap<(TokenId, TokenId), usize> = HashMap::new();
+
+        while total < required_number {
+            let mut most_frequent: ((TokenId, TokenId), usize) =
+                ((result.unknown_token_id(), result.unknown_token_id()), 0);
+
+            for pair in stream.windows(2) {
+                if total >= required_number {
                     return result;
                 }
+                
+                eprintln!("{:?} -- {:?}", pair[0], pair[1]);
 
-                if added.insert(token) {
-                    if let None = result.add_token(Token::Unit(TokenBytes::from_chars(token))) {
-                        total_n += 1;
+                if let Some(value) = frequency.get_mut(&(pair[0], pair[1])) {
+                    *value += 1;
+
+                    if *value > most_frequent.1 {
+                        most_frequent = ((pair[0], pair[1]), *value)
+                    }
+                } else {
+                    frequency.insert((pair[0], pair[1]), 1);
+
+                    if most_frequent.1 < 1 {
+                        most_frequent = ((pair[0], pair[1]), 1);
                     }
                 }
             }
-            added.clear();
+            
+            eprintln!("{:?}", most_frequent);
+            eprintln!("{:?}", frequency);
+            
+            if most_frequent.0.0 == result.unknown_token_id() {
+                break;
+            }
+
+            if let None = result.append(Token::Unit(format!(
+                "{}{}",
+                result.get_token(most_frequent.0.0),
+                result.get_token(most_frequent.0.1),
+            ))) {
+                total += 1;
+            }
+
+            frequency.clear();
+            
+            stream = TokensStream::from_text(text, &result);
         }
 
         result
     }
 
-    pub fn add_token(&mut self, token: Token) -> Option<TokenId> {
-        if let Some(id) = self.get(&token) {
-            return Some(*id);
-        }
-        self.append(token, TokenId(self.tokens_count() + 1));
-        None
-    }
-
-    pub fn tokens_count(&self) -> u32 {
-        self.len() as u32
+    pub fn tokens_count(&self) -> usize {
+        self.len()
     }
 
     pub fn get_token(&self, id: TokenId) -> &Token {
         if id == self.eof_token_id() {
             return &Token::EOF;
+        } else if id == self.unknown_token_id() {
+            return &Token::Unk;
         }
 
         (*id as usize)
@@ -61,18 +87,12 @@ impl Vocabulary {
         *self.get(token).unwrap_or(&self.unknown_token_id())
     }
 
-    pub fn get_id_by_bytes(&self, bytes: TokenBytes) -> TokenId {
-        *self
-            .get(&Token::Unit(bytes))
-            .unwrap_or(&self.unknown_token_id())
-    }
-
     pub const fn eof_token_id(&self) -> TokenId {
-        TokenId(u32::MAX - 1)
+        TokenId(1)
     }
 
     pub const fn unknown_token_id(&self) -> TokenId {
-        TokenId(u32::MAX - 2)
+        TokenId(0)
     }
 }
 
@@ -81,4 +101,13 @@ fn clear_from_eofs(text: &str, eof: &str) -> String {
         return text.to_string();
     }
     text.replace(eof, " ")
+}
+
+#[test]
+fn test() {
+    let vocab = Vocabulary::from_text("HHello, world world world salad salary", 12);
+    let stream = TokensStream::from_text("worlds", &vocab);
+    
+    eprintln!("{:?}", vocab);
+    eprintln!("{:?}", stream);
 }

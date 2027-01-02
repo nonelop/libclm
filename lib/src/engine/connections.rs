@@ -19,59 +19,50 @@ impl ConnectionsMap {
         let stream = TokensStream::from_text(text, vocabulary);
 
         for pair in stream.windows(2) {
-            result.connect_pair((pair[0], pair[1]), vocabulary);
+            result.add_weight(pair[0], pair[1], 1.0);
         }
         result
     }
 
-    pub(crate) fn connect_pair(&mut self, pair: (TokenId, TokenId), vocabulary: &Vocabulary) {
-        if let (Token::Unit(left), Token::Unit(right)) =
-            (vocabulary.get_token(pair.0), vocabulary.get_token(pair.1))
-        {
-            self.cross_connect(left, right, vocabulary);
-        }
-    }
+    // pub(crate) fn connect_pair(&mut self, pair: (TokenId, TokenId), vocabulary: &Vocabulary) {
+    //     if let (Token::Unit(left), Token::Unit(right)) =
+    //         (vocabulary.get_token(pair.0), vocabulary.get_token(pair.1))
+    //     {
+    //         self.cross_connect(left, right, vocabulary);
+    //     }
+    // }
 
-    // cross-connects bytes.
-    // e.g. A = "Cat", B = "Dog". Returned conns is Cat -> Dog, at->Dog, at->Do and etc
-    pub(crate) fn cross_connect(
-        &mut self,
-        left: &TokenBytes,
-        right: &TokenBytes,
-        vocabulary: &Vocabulary,
-    ) {
-        let left_idcs: Vec<usize> = str::from_utf8(left)
-            .expect("UTF-8 Parsing error in left token bytes")
-            .char_indices()
-            .map(|(i, _)| i)
-            .collect();
+    // // cross-connects bytes.
+    // // e.g. A = "Cat", B = "Dog". Returned conns is Cat -> Dog, at->Dog, at->Do and etc
+    // pub(crate) fn cross_connect(
+    //     &mut self,
+    //     left: &str,
+    //     right: &str,
+    //     vocabulary: &Vocabulary,
+    // ) {
+    //     let l_count = left.chars().count();
+    //     let r_count = right.chars().count();
 
-        let right_idcs: Vec<usize> = str::from_utf8(right)
-            .expect("UTF-8 Parsing error in right token bytes")
-            .char_indices()
-            .map(|(i, c)| i + c.len_utf8())
-            .collect();
+    //     for l in 0..l_count {
+    //         let l_id = vocabulary.get_id(&Token::Unit(left[l..].to_string()));
 
-        for l in &left_idcs {
-            let l_id = vocabulary.get_id_by_bytes(TokenBytes::from(Vec::from(&left[*l..])));
+    //         if l_id == vocabulary.unknown_token_id() {
+    //             continue;
+    //         }
 
-            if l_id == vocabulary.unknown_token_id() {
-                continue;
-            }
+    //         for r in (0..=r_count).rev() {
+    //             let r_id = vocabulary.get_id(&Token::Unit(right[..r].to_string()));
 
-            for r in &right_idcs {
-                let r_id = vocabulary.get_id_by_bytes(TokenBytes::from(Vec::from(&right[..*r])));
+    //             if r_id == vocabulary.unknown_token_id() {
+    //                 continue;
+    //             }
 
-                if r_id == vocabulary.unknown_token_id() {
-                    continue;
-                }
+    //             self.add_weight(l_id, r_id, r_count as f32 / right.len() as f32);
+    //         }
+    //     }
+    // }
 
-                self.add_weight(l_id, r_id, *r as f32 / right.len() as f32);
-            }
-        }
-    }
-
-    pub fn add_weight(&mut self, from: TokenId, to: TokenId, value: f32) {
+    pub(crate) fn add_weight(&mut self, from: TokenId, to: TokenId, value: f32) {
         if let Some(map) = self.get_mut(&from) {
             map.add_weight(to, value);
         } else {
@@ -105,8 +96,8 @@ impl ConnectionsMap {
         map.get_by_id(to)
     }
 
-    pub fn connections_count(&self) -> u32 {
-        let mut count: u32 = 0;
+    pub fn connections_count(&self) -> usize {
+        let mut count = 0;
 
         for (_, map) in self.iter() {
             for _ in map.iter() {
@@ -118,7 +109,7 @@ impl ConnectionsMap {
 }
 
 impl WeightsMap {
-    pub fn add_weight(&mut self, to: TokenId, value: f32) {
+    pub(crate) fn add_weight(&mut self, to: TokenId, value: f32) {
         if let Some(weight) = self.get_mut_by_id(to) {
             **weight += value;
         } else {
@@ -126,7 +117,7 @@ impl WeightsMap {
         }
     }
 
-    pub fn apply_weights(&mut self, weights: &WeightsMap) {
+    pub(crate) fn apply_weights(&mut self, weights: &WeightsMap) {
         for (to, weight) in weights.iter() {
             self.add_weight(*to, **weight);
         }

@@ -79,7 +79,7 @@ fn main() {
                 println!("Founded files: {}", founded_str);
 
                 let tokens_count_str = get_input("Tokens count");
-                let try_tokens_count = tokens_count_str.parse::<u32>();
+                let try_tokens_count = tokens_count_str.parse::<usize>();
                 let tokens_count = match try_tokens_count {
                     Ok(count) => count,
                     Err(e) => {

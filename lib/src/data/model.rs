@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize, Default, Eq, PartialEq, Clone)]
 pub struct Metadata {
-    tokens_count: u32,
-    max_token_size: u32,
+    tokens_count: usize,
+    max_token_size: usize,
 
     model_name: Option<String>,
 }
@@ -19,7 +19,7 @@ pub struct Model {
 }
 
 pub struct TrainConfig {
-    pub tokens_count: u32,
+    pub tokens_count: usize,
     pub name: Option<String>,
 }
 
@@ -79,19 +79,19 @@ impl Model {
 }
 
 impl Metadata {
-    pub fn tokens_count(&self) -> u32 {
+    pub fn tokens_count(&self) -> usize {
         self.tokens_count
     }
 
-    pub fn set_tokens_count(&mut self, new_count: u32) {
+    pub fn set_tokens_count(&mut self, new_count: usize) {
         self.tokens_count = new_count;
     }
 
-    pub fn max_token_size(&self) -> u32 {
+    pub fn max_token_size(&self) -> usize {
         self.max_token_size
     }
 
-    pub fn set_max_token_size(&mut self, new_size: u32) {
+    pub fn set_max_token_size(&mut self, new_size: usize) {
         self.max_token_size = new_size
     }
 
